@@ -16,7 +16,7 @@ Read the corresponding article for the explanation, then use its example to run 
 
 | Example | Topics | Article |
 | --- | --- | --- |
-| [Claude Code vs Codex](claude-code-vs-codex/) | E-commerce analysis, SQL optimizer regression tests, Rocket.Chat feature build | [Read the benchmark reports](https://storage.googleapis.com/istranin-dev-media/blog/claude-code-vs-codex/reports/index.html) |
+| [Claude Code vs Codex](claude-code-vs-codex/) | E-commerce analysis, SQL optimizer regression tests, Rocket.Chat feature build | [Read ↗](https://istranin.dev/blog/claude-code-vs-codex/) |
 | [Unit testing AI agents with pytest](pytest-llm-fixtures/) | Deterministic decisions, tool contracts, OpenAI and Anthropic adapters, offline CI | [Read ↗](https://istranin.dev/blog/pytest-fixtures-mocking-llm-agents/) |
 | [Your first pytest test](pytest-for-beginners-first-python-test/) | Given-When-Then, plain assertions, failure reports, boundaries | [Read ↗](https://istranin.dev/blog/pytest-for-beginners-first-python-test/) |
 | [Python unit testing best practices](python-unit-testing-best-practices-pytest/) | Behavior, parametrization, explicit fixtures, autospecced collaborators | [Read ↗](https://istranin.dev/blog/python-unit-testing-best-practices-pytest/) |
