@@ -1,0 +1,16 @@
+{# Small helpers shared by the paper and the supplements. #}
+
+{# Coloured agent marker: a circle for Claude Code, a square for Codex (as in the figures). #}
+{% macro swatch(agent, label=True) -%}
+<span class="sw{{ " circle" if agent.circle }}" style="background:{{ agent.color }}"></span>{% if label %}{{ agent.label }}{% endif %}
+{%- endmacro %}
+
+{# A prompt given to an agent or judge, rendered as the markdown it is (every appendix uses this). #}
+{% macro prompt(text) %}<div class="prompt">{{ text|markdown }}</div>{% endmacro %}
+
+{% macro vendor(key) %}{{ "Claude" if key == "claude" else "OpenAI" }}{% endmacro %}
+
+{# LaTeX-style cross-references: ref("fig", 2) -> a link to Figure 2. #}
+{% macro ref(kind, n) -%}
+<a href="#{{ kind }}{{ n }}">{{ "Figure" if kind == "fig" else "Table" }} {{ n }}</a>
+{%- endmacro %}

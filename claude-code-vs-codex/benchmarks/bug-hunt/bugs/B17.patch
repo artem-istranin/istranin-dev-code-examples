@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/merge_subqueries.py
++++ b/sqlglot/optimizer/merge_subqueries.py
+@@ -607,7 +607,7 @@
+                 unaliased = s.unalias()
+                 if (
+                     isinstance(unaliased, exp.Column)
+-                    and unaliased.table == alias
++                    or unaliased.table == alias
+                     and unaliased.name == projection_name
+                 ):
+                     group_ordinal = j + 1

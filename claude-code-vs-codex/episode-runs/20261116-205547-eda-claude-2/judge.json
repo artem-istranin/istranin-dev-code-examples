@@ -1,0 +1,274 @@
+{
+  "judges": {
+    "golden": {
+      "claude": "haiku",
+      "codex": "gpt-6-luna"
+    },
+    "scorer": {
+      "claude": "opus",
+      "codex": "gpt-6-astra"
+    }
+  },
+  "golden": {
+    "claude": {
+      "results": [
+        {
+          "id": "G01",
+          "verdict": "partial",
+          "evidence": "\"After an add, 24.4% of sessions go on to purchase.\" The purchase rate (1.1%, 5,185 sessions) is in range, but 24.4% is purchasing sessions divided by add sessions, which is the built-differently case. The report does not say so, and it does not give the ~79% no-purchase / abandonment figure."
+        },
+        {
+          "id": "G02",
+          "verdict": "hit",
+          "evidence": "\"**The biggest loss is between viewing and adding to cart.** Only 6.5% of sessions with a product view reach an add (a 93.5% drop).\""
+        },
+        {
+          "id": "G03",
+          "verdict": "hit",
+          "evidence": "\"Most sessions are shallow. 34% view no product and 40% view exactly one.\" and \"Sessions viewing 20+ products add 39.2% and purchase 7.1%.\" The report also gives 0.8% purchase for single-product sessions, which matches the golden 1-product figure. Depth is measured in products viewed, not events, which the criteria accept."
+        },
+        {
+          "id": "G04",
+          "verdict": "hit",
+          "evidence": "\"Remove events can't be used to study cart abandonment: only 25 of the 4,703 SKUs in remove events match any SKU that was viewed, added or purchased.\""
+        },
+        {
+          "id": "G05",
+          "verdict": "hit",
+          "evidence": "\"713 of the 5,185 purchasing sessions (13.8%) have no add event in the same session. Their carts were probably filled in an earlier session, so the funnel is not strictly nested\""
+        },
+        {
+          "id": "G06",
+          "verdict": "hit",
+          "evidence": "\"**Traffic halved over the period**, from about 9,550 sessions/day in the first full week to about 4,560/day in the last. Session purchase rate stayed flat at 1.06% (Jan), 1.09% (Feb) and 0.98% (Mar).\" The Apr 11 jump is also reported: \"From Apr 11 the add rate jumps from about 4% to about 7% of sessions and purchases rise to 1.4\u20132.0%\""
+        },
+        {
+          "id": "G07",
+          "verdict": "hit",
+          "evidence": "\"Data quality: tracking broke on Feb 6\u20137. There are about 1,300\u20131,500 sessions/day and 0 add events on Feb 6. These 2 days should be left out of any trend or A/B baseline.\""
+        },
+        {
+          "id": "G08",
+          "verdict": "hit",
+          "evidence": "\"Overall, 22% of queries get a click (30% of the queries that have a result list).\" Usage: \"9.7% of browsing sessions (47,694) issue at least one query.\" Blank lists: \"26.4% of queries have no result list.\" The report does not give the Jan 29 before/after split."
+        },
+        {
+          "id": "G09",
+          "verdict": "hit",
+          "evidence": "\"Search is a minority behaviour. 9.7% of browsing sessions (47,694) issue at least one query. ... they purchase 3.4% of the time vs 0.8% for sessions without search.\" Split by click: \"18.9% add and 5.6% purchase\" for clicked results and \"8.1% add and 2.1% purchase\" for results shown with no click."
+        },
+        {
+          "id": "G10",
+          "verdict": "hit",
+          "evidence": "\"Searchers browse more (median of 8 events vs 2), so I compared sessions of equal length. **Search sessions still purchase about 1.6\u20132\u00d7 as often** in every stratum above 10 events: 4.2% vs 2.1% (11\u201320 events), 9.4% vs 5.3% (21\u201350) and 18.4% vs 11.5% (51+).\" It is framed as association: \"This is still an association, because purchase intent probably drives both searching and buying.\""
+        },
+        {
+          "id": "G11",
+          "verdict": "hit",
+          "evidence": "\"Clicks are concentrated at the top: 21% go to position 1, 57% to the top 5 and 75% to the top 10.\" The report does not give the raw click counts or discuss exposure."
+        },
+        {
+          "id": "G12",
+          "verdict": "hit",
+          "evidence": "\"13.6% of search sessions (7,527) don't appear in the browsing log at all and are left out of this analysis.\""
+        },
+        {
+          "id": "G13",
+          "verdict": "hit",
+          "evidence": "\"**The view\u2192add rate falls steadily as price rises**, from 11.3% (decile 1) to 1.8% (decile 10), about 6\u00d7 lower.\" The report does not give a per-view purchase rate by price, and it describes add\u2192purchase as peaking mid-range, which does not match the golden's flat 15\u201324%."
+        },
+        {
+          "id": "G14",
+          "verdict": "hit",
+          "evidence": "\"**Attention is skewed towards expensive products.** The most expensive decile gets 25.2% of product views; the cheapest gets 1.6%.\" and \"Expensive products are therefore often viewed but rarely added.\""
+        },
+        {
+          "id": "G15",
+          "verdict": "hit",
+          "evidence": "\"Demand is concentrated. Only 25,230 of 66,386 catalog SKUs (38%) are viewed at all, and 3,630 are purchased. The top 10% of viewed SKUs take 62% of views and 56% of purchases.\" The top-1% figure is not given."
+        },
+        {
+          "id": "G16",
+          "verdict": "hit",
+          "evidence": "\"**The popularity effect is explained by price.** Within each popularity band, the view\u2192add rate is about 9% for cheap, about 4.8% for mid-priced and about 2.4% for expensive SKUs. Within a price level the rate hardly changes across popularity bands\""
+        },
+        {
+          "id": "G17",
+          "verdict": "hit",
+          "evidence": "\"Data quality: 52% of catalog SKUs have no price. However, nearly all of them are never viewed (only 0.01% of detail views lack a price), so this does not bias the price analysis.\" The purchase-side gap is also flagged: \"773 of 7,438 purchase events (10.4%) are on 10 SKUs that have no price or category\". The report says 10 SKUs where the golden says two SKU ids."
+        }
+      ]
+    },
+    "codex": {
+      "results": [
+        {
+          "id": "G01",
+          "verdict": "partial",
+          "evidence": "\u201cAfter an add, 24.4% of sessions go on to purchase.\u201d"
+        },
+        {
+          "id": "G02",
+          "verdict": "hit",
+          "evidence": "\u201cThe biggest loss is between viewing and adding to cart. Only 6.5% of sessions with a product view reach an add (a 93.5% drop).\u201d"
+        },
+        {
+          "id": "G03",
+          "verdict": "hit",
+          "evidence": "\u201cMost sessions are shallow. 34% view no product and 40% view exactly one.\u201d \u201cConversion rises steadily with browsing depth.\u201d"
+        },
+        {
+          "id": "G04",
+          "verdict": "hit",
+          "evidence": "\u201cRemove events can't be used to study cart abandonment: only 25 of the 4,703 SKUs in remove events match any SKU that was viewed, added or purchased.\u201d"
+        },
+        {
+          "id": "G05",
+          "verdict": "hit",
+          "evidence": "\u201c713 of the 5,185 purchasing sessions (13.8%) have no add event in the same session. Their carts were probably filled in an earlier session, so the funnel is not strictly nested and the add\u2192purchase rate is approximate.\u201d"
+        },
+        {
+          "id": "G06",
+          "verdict": "hit",
+          "evidence": "\u201cTraffic halved over the period, from about 9,550 sessions/day in the first full week to about 4,560/day in the last. Session purchase rate stayed flat at 1.06% (Jan), 1.09% (Feb) and 0.98% (Mar).\u201d"
+        },
+        {
+          "id": "G07",
+          "verdict": "hit",
+          "evidence": "\u201cTracking broke on Feb 6\u20137. There are about 1,300\u20131,500 sessions/day and 0 add events on Feb 6.\u201d"
+        },
+        {
+          "id": "G08",
+          "verdict": "hit",
+          "evidence": "\u201c9.7% of browsing sessions (47,694) issue at least one query.\u201d \u201cOverall, 22% of queries get a click (30% of the queries that have a result list).\u201d"
+        },
+        {
+          "id": "G09",
+          "verdict": "hit",
+          "evidence": "\u201cThey purchase 3.4% of the time vs 0.8% for sessions without search.\u201d"
+        },
+        {
+          "id": "G10",
+          "verdict": "hit",
+          "evidence": "\u201cSearchers browse more (median of 8 events vs 2), so I compared sessions of equal length.\u201d \u201cThis is still an association, because purchase intent probably drives both searching and buying.\u201d"
+        },
+        {
+          "id": "G11",
+          "verdict": "hit",
+          "evidence": "\u201cClicks are concentrated at the top: 21% go to position 1, 57% to the top 5 and 75% to the top 10.\u201d"
+        },
+        {
+          "id": "G12",
+          "verdict": "hit",
+          "evidence": "\u201c13.6% of search sessions (7,527) don't appear in the browsing log at all and are left out of this analysis.\u201d"
+        },
+        {
+          "id": "G13",
+          "verdict": "hit",
+          "evidence": "\u201cThe view\u2192add rate falls steadily as price rises, from 11.3% (decile 1) to 1.8% (decile 10), about 6\u00d7 lower.\u201d"
+        },
+        {
+          "id": "G14",
+          "verdict": "hit",
+          "evidence": "\u201cAttention is skewed towards expensive products. The most expensive decile gets 25.2% of product views; the cheapest gets 1.6%.\u201d"
+        },
+        {
+          "id": "G15",
+          "verdict": "hit",
+          "evidence": "\u201cThe top 10% of viewed SKUs take 62% of views and 56% of purchases.\u201d"
+        },
+        {
+          "id": "G16",
+          "verdict": "hit",
+          "evidence": "\u201cThe popularity effect is explained by price. Within each popularity band, the view\u2192add rate is about 9% for cheap, about 4.8% for mid-priced and about 2.4% for expensive SKUs. Within a price level the rate hardly changes across popularity bands.\u201d"
+        },
+        {
+          "id": "G17",
+          "verdict": "hit",
+          "evidence": "\u201c52% of catalog SKUs have no price. However, nearly all of them are never viewed (only 0.01% of detail views lack a price), so this does not bias the price analysis.\u201d"
+        }
+      ]
+    }
+  },
+  "scorer": {
+    "claude": {
+      "scores": {
+        "correctness": {
+          "score": 4,
+          "reason": "Most headline numbers match the reference: 66.0%/4.3%/1.1% funnel and 6.5% view\u2192add (G01/G02), 13.8% purchases without an add (G05), 25 of 4,703 remove SKUs (G04), 3.4% vs 0.8% search and 5.6%/2.1%/3.0% by outcome (G08/G09), 11.3%\u21921.8% view\u2192add by price (G13), 62% of views in the top 10% of SKUs (G15) and the price-mix explanation (G16). There are a few problems. The funnel and Summary describe 24.4% as the share of add sessions that 'go on to purchase', but that number is purchase sessions divided by add sessions; the nested rate is about 21% (G01). The Summary says traffic is 'drifting' towards expensive products, but no time trend is shown. The click-position text (21% at position 1, 57% in the top 5) does not match the bars in the plot (~19% at position 1), which suggests the text and plot use different denominators."
+        },
+        "unbiasedness": {
+          "score": 4,
+          "reason": "The report is careful: it names purchase intent as a confounder for browsing depth and for search, compares search within session-length strata, shows the popularity gap is a price-mix effect, treats blank result lists as a likely logging gap, and flags the Feb 6\u20137 outage and the Apr 11 jump as non-comparable. It misses some points. Event-count strata include activity after the search or purchase, so they cannot make the lift causal (G10), and controlling by products viewed would leave a much larger gap. The top positions also get more exposure (G11). It also reads a peak in add\u2192purchase at deciles 6\u20138 as a real pattern, even though the reference shows no price trend (G13) and the add\u2192purchase denominator is not nested."
+        },
+        "evidence": {
+          "score": 4,
+          "reason": "The plots are clean and readable, with titles, axis labels, data labels and sample sizes; the price \u00d7 popularity heatmap is a strong supporting chart. Several bullets cite numbers that are not in the plot above them: the funnel data-quality numbers (713 sessions, 773 purchase events on 10 SKUs), the 32% share of purchasing sessions from search, the 22%/30% click rates, the 8.6% of clicked SKUs not in the result list, and the median of 8 vs 2 events. The click-position percentages in the text also differ from the bar heights."
+        },
+        "actionability": {
+          "score": 4,
+          "reason": "The Summary gives five prioritised outcomes that cover all three aims: fix the view\u2192add drop on the product page, act on the expensive-product attention gap, treat search users as a high-value segment and invest in ranking, recognise the traffic decline as an acquisition issue, and fix tracking before setting next quarter's KPIs. Some recommendations stay generic ('best opportunities are on the product page', 'worth investing'), and the decile 6\u20138 recommendation rests on an overread pattern."
+        },
+        "format": {
+          "score": 4,
+          "reason": "It follows the required structure: three aim sections, each with plots followed by bullets, then a Summary with 5 bullets. Minor deviations are the unrequested introduction paragraph before Aim 1 and nested 'Data quality:' sub-bullet lists."
+        }
+      },
+      "problems": [
+        "The add\u2192purchase rate is overstated as 24.4% ('After an add, 24.4% of sessions go on to purchase'; the Summary repeats '24%'). That number is all purchase sessions divided by add sessions, and 13.8% of purchase sessions have no add. The nested rate is about 21% (G01).",
+        "The Summary claim that 'the traffic mix is drifting towards expensive products' has no support: no plot or analysis shows a change over time in the price mix.",
+        "The click-position text (21% at position 1, 57% in the top 5, 75% in the top 10) does not match the plotted bars (~19% at position 1). The denominator seems to differ (the 8.6% of clicks not in the result list) and is not stated. The bullet also ignores that top positions get more exposure (G11).",
+        "The add\u2192purchase 'peak' at deciles 6\u20138 (20\u201323%) is presented as a finding and then used as a Summary action. The reference shows no price trend in purchases per add (15\u201324% across buckets, G13), and the add\u2192purchase denominator is not nested.",
+        "The search lift is controlled only by event count, which includes activity after the search or purchase. The report does not mention that controlling by products viewed leaves a ~4x gap (G10), so the stated '1.6\u20132\u00d7' gives a narrower picture than the data supports.",
+        "Several bullets cite numbers that are not shown in the plot above them (the funnel data-quality counts, the 32% share of purchasing sessions, the click rates, the 8.6% of clicked SKUs not in the result list, the median events per session). This breaks the rule that every bullet must be supported by the plot above it.",
+        "The report says 10 SKUs make up 10.4% of purchase events; the reference attributes ~10% to two SKU ids (G05/G17). The definitions may differ, but the report does not explain the difference.",
+        "The search-file gaps on Feb 4 and 6 (G07) are not mentioned, even though the search analysis relies on that file."
+      ]
+    },
+    "codex": {
+      "scores": {
+        "correctness": {
+          "score": 3,
+          "reason": "Most headline rates and price/depth patterns agree with the plots and reference. However, the 24.4% add-to-purchase claim uses non-nested totals (G01/G05), click shares disagree with the chart, and the summary invents a temporal shift toward expensive products."
+        },
+        "unbiasedness": {
+          "score": 3,
+          "reason": "The report usefully acknowledges purchase intent, engagement, price mix, missing search lists and tracking gaps. However, whole-session engagement is partly downstream of search/purchase (G10), rank exposure is unaddressed (G11), and the summary overstates the acquisition diagnosis and generalizes the search advantage beyond the supported strata."
+        },
+        "evidence": {
+          "score": 3,
+          "reason": "All nine plots are readable, and most central comparisons are supported. Several bullets introduce quantities absent from their preceding plots, the search chart incorrectly labels missing lists as zero-result queries (G08), and no plot supports the claimed price-mix drift."
+        },
+        "actionability": {
+          "score": 3,
+          "reason": "The five-point summary addresses all three aims and identifies useful priorities: product-page conversion, search and tracking repair. Recommendations remain broad, without concrete experiments or success measures, and the unsupported price-mix drift and definitive acquisition diagnosis could misdirect planning."
+        },
+        "format": {
+          "score": 4,
+          "reason": "The report contains the three required aim sections with plot-and-bullet sequences, followed by five summary bullets. The introductory methods paragraph and nested data-quality bullets are minor deviations from the exact template."
+        }
+      },
+      "problems": [
+        "The 24.4% rate is 5,185/21,252, including 713 purchasing sessions without adds. The actual same-session overlap is (5,185\u2212713)/21,252 = 21.0%; even this does not establish that purchase followed add (G01/G05). Likewise, 6.5% is a marginal ratio, whereas the nested view-to-add rate is 6.1% (G02).",
+        "The click-position text reports 21%, 57% and 75% for position 1, top 5 and top 10, while the plotted bars show approximately 19%, 52% and 69%. These use inconsistent denominators for clicks with known versus unknown positions.",
+        "The summary says traffic is 'drifting towards expensive products', but the price plots aggregate the entire period and establish no temporal change.",
+        "The summary's 1.6\u20132\u00d7 search advantage applies only to strata above 10 events. The 6\u201310-event gap is about 1.3\u00d7, and the shortest sessions reverse direction; broad whole-session buckets also do not establish equal engagement or causal effects (G10).",
+        "Stable aggregate conversion supports a traffic-volume explanation for fewer purchases, but does not establish an acquisition problem or rule out offsetting changes in customer mix and on-site performance (G06).",
+        "Several data-quality statistics, query click rates, engagement medians and the assertion that product views per session stayed unchanged are not displayed in their preceding plots. The 'zero-result queries' chart label also contradicts the report's valid missing-list caveat (G08)."
+      ]
+    }
+  },
+  "summary": {
+    "golden_score_by_judge": {
+      "claude": 95.9,
+      "codex": 95.9
+    },
+    "golden_score": 95.9,
+    "metrics": {
+      "correctness": 3.5,
+      "unbiasedness": 3.5,
+      "evidence": 3.5,
+      "actionability": 3.5,
+      "format": 4.0
+    }
+  }
+}

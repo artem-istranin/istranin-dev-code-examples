@@ -1,0 +1,32 @@
+--- a/sqlglot/optimizer/pushdown_projections.py
++++ b/sqlglot/optimizer/pushdown_projections.py
+@@ -227,8 +227,7 @@
+         outputs = output_nodes[scope]
+         order = query.args.get("order")
+         keep_all = bool(
+-            query.args.get("distinct")
+-            or isinstance(query, (exp.Intersect, exp.Except))
++            isinstance(query, (exp.Intersect, exp.Except))
+             or _is_self_referencing_cte(scope)
+             or not isinstance(query, (exp.Select, exp.SetOperation))
+         )
+--- a/tests/fixtures/optimizer/pushdown_projections.sql
++++ b/tests/fixtures/optimizer/pushdown_projections.sql
+@@ -20,7 +20,7 @@
+ SELECT x1.a AS a FROM (SELECT x.a AS a FROM x AS x) AS x1, (SELECT 1 AS _ FROM x AS x) AS x2;
+ 
+ SELECT a FROM (SELECT DISTINCT a, b FROM x);
+-SELECT _0.a AS a FROM (SELECT DISTINCT x.a AS a, x.b AS b FROM x AS x) AS _0;
++SELECT _0.a AS a FROM (SELECT DISTINCT x.a AS a FROM x AS x) AS _0;
+ 
+ SELECT a FROM (SELECT a, b FROM x UNION ALL SELECT a, b FROM x);
+ SELECT _0.a AS a FROM (SELECT x.a AS a FROM x AS x UNION ALL SELECT x.a AS a FROM x AS x) AS _0;
+@@ -29,7 +29,7 @@
+ WITH t1 AS (SELECT x.a AS a, x.b AS b FROM x AS x UNION ALL SELECT z.b AS b, z.c AS c FROM z AS z) SELECT t1.a AS a, t1.b AS b FROM t1 AS t1;
+ 
+ SELECT a FROM (SELECT a, b FROM x UNION SELECT a, b FROM x);
+-SELECT _0.a AS a FROM (SELECT x.a AS a, x.b AS b FROM x AS x UNION SELECT x.a AS a, x.b AS b FROM x AS x) AS _0;
++SELECT _0.a AS a FROM (SELECT x.a AS a FROM x AS x UNION SELECT x.a AS a FROM x AS x) AS _0;
+ 
+ SELECT a FROM (SELECT a, b FROM x INTERSECT ALL SELECT a, b FROM x);
+ SELECT _0.a AS a FROM (SELECT x.a AS a, x.b AS b FROM x AS x INTERSECT ALL SELECT x.a AS a, x.b AS b FROM x AS x) AS _0;

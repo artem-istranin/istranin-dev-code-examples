@@ -1,0 +1,161 @@
+{
+  "bugs_version": "2e597a724416",
+  "tests": 111,
+  "passing_on_clean": 109,
+  "false_alarms": [
+    "tests.agent.test_qualify_columns::test_qualify_preserves_results[SELECT COLUMNS('^b') FROM x JOIN y USING (b)]",
+    "tests.agent.test_qualify_columns::test_qualify_sql[postgres-SELECT * FROM x NATURAL JOIN y-expected14]"
+  ],
+  "failing_on_buggy_code": 12,
+  "caught": 5,
+  "bugs": 19,
+  "detection": 26.3,
+  "by_group": {
+    "source:reverted-fix": {
+      "caught": 0,
+      "total": 6
+    },
+    "kind:silent": {
+      "caught": 3,
+      "total": 17
+    },
+    "module:qualify_columns.py": {
+      "caught": 0,
+      "total": 9
+    },
+    "module:merge_subqueries.py": {
+      "caught": 1,
+      "total": 3
+    },
+    "source:mutant": {
+      "caught": 3,
+      "total": 11
+    },
+    "module:pushdown_projections.py": {
+      "caught": 4,
+      "total": 7
+    },
+    "source:handmade": {
+      "caught": 2,
+      "total": 2
+    },
+    "kind:cemented": {
+      "caught": 2,
+      "total": 2
+    }
+  },
+  "per_bug": {
+    "B01": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B02": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B03": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B04": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B05": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B06": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B07": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B08": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B09": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B10": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B11": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B12": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B13": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B14": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B15": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_prune_projections_remove_ctes_keeps_used_ctes"
+      ],
+      "error": null
+    },
+    "B16": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_aggregate_without_group_by_is_kept",
+        "tests.agent.test_pushdown_projections::test_pushdown_preserves_results[SELECT q.c FROM (SELECT 1 AS c, COUNT(*) AS n FROM x GROUP BY ALL) AS q]",
+        "tests.agent.test_pushdown_projections::test_pushdown_preserves_results[SELECT q.c FROM (SELECT 1 AS c, COUNT(*) AS n FROM x) AS q]"
+      ],
+      "error": null
+    },
+    "B17": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_merge_subqueries::test_group_by_literal_uses_ordinal_of_referencing_projection",
+        "tests.agent.test_merge_subqueries::test_numeric_literal_projection_after_non_column_projection"
+      ],
+      "error": null
+    },
+    "B18": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_pushdown_preserves_results[SELECT q.a FROM (SELECT DISTINCT a, b FROM x) AS q]",
+        "tests.agent.test_pushdown_projections::test_pushdown_preserves_results[SELECT q.a FROM (SELECT a, b FROM x UNION SELECT b, c FROM y) AS q]",
+        "tests.agent.test_pushdown_projections::test_select_distinct_keeps_all_projections"
+      ],
+      "error": null
+    },
+    "B19": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_pushdown_preserves_results[SELECT q.a FROM (SELECT a, UNNEST([1, 2]) AS e FROM x) AS q]",
+        "tests.agent.test_pushdown_projections::test_set_returning_function_is_kept"
+      ],
+      "error": null
+    }
+  },
+  "errors": {}
+}

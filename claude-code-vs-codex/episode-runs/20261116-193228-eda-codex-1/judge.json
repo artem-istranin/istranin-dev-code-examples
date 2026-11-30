@@ -1,0 +1,267 @@
+{
+  "judges": {
+    "golden": {
+      "claude": "haiku",
+      "codex": "gpt-6-luna"
+    },
+    "scorer": {
+      "claude": "opus",
+      "codex": "gpt-6-astra"
+    }
+  },
+  "golden": {
+    "claude": {
+      "results": [
+        {
+          "id": "G01",
+          "verdict": "hit",
+          "evidence": "\"Overall, 5,185 sessions have a purchase (1.05%)\" and \"After an ordered view and add, 3,990/19,486 sessions buy (20.48%); 15,496 (79.52%) have no subsequent recorded purchase.\""
+        },
+        {
+          "id": "G02",
+          "verdict": "hit",
+          "evidence": "\"Of 493,356 browsing sessions, 65.98% reach a product detail.\" and \"The largest observed loss is before adding to cart: only 19,486 of 325,537 product-viewing sessions add later (5.99%); 306,051 (94.01%) have no later add.\""
+        },
+        {
+          "id": "G03",
+          "verdict": "partial",
+          "evidence": "\"Median event counts are 12 and 7, versus 2 without search\" and \"with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%.\" The output does not report the overall short-session distribution or the depth-to-conversion gradient across all sessions."
+        },
+        {
+          "id": "G04",
+          "verdict": "hit",
+          "evidence": "\"Removal counts are unsuitable as an abandonment KPI: 30,808 events collapse to 8,503 session\u2013SKU pairs, and 99.93% of remove events reference SKUs without price metadata.\""
+        },
+        {
+          "id": "G05",
+          "verdict": "hit",
+          "evidence": "\"1,195/5,185 buyers (23.0%) lack a complete ordered path. This includes 516 with neither view nor add, 371 with no view, 197 with no add\" and \"Prior-session carts and missing tracking are possible explanations, not proven causes.\""
+        },
+        {
+          "id": "G06",
+          "verdict": "hit",
+          "evidence": "\"the shifted window runs January 15\u2013April 15, with partial edge dates\" and \"The principal findings survive exclusion of February 3\u20137 and the two partial edge dates\". The output explicitly treats the edge dates as incomplete, though it does not report the weekly traffic decline or the Apr 11-14 jump."
+        },
+        {
+          "id": "G07",
+          "verdict": "hit",
+          "evidence": "\"February 4 and 6 have zero recorded searches. February 6 has 1,523 browsing sessions but just 75 viewers, zero adders and three buyers.\" and \"Audit early-February collection or site availability\""
+        },
+        {
+          "id": "G08",
+          "verdict": "hit",
+          "evidence": "\"Search appears in 55,221 sessions\" and \"Search occurs in 9.67% of browsing sessions\"; \"18,074/81,984 queries have at least one recorded click (22.05%)\"; \"Recorded query click rate changes from 10.97% in January 15\u201328 to 25.96% thereafter.\"; \"The 21,654 blank result lists (26.41%) are not established zero-result searches\""
+        },
+        {
+          "id": "G09",
+          "verdict": "hit",
+          "evidence": "\"1,639/47,694 matched search sessions buy (3.44%), versus 3,546/445,662 without recorded search (0.80%; 4.32\u00d7).\" and \"Search sessions with a recorded click buy at 5.60%, versus 2.39% without a recorded click.\""
+        },
+        {
+          "id": "G10",
+          "verdict": "hit",
+          "evidence": "\"Median event counts are 12 and 7, versus 2 without search: these cohorts differ in engagement and likely intent.\" and \"The association persists within activity bands: with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%. These bands use full-session activity and do not remove selection bias.\""
+        },
+        {
+          "id": "G11",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G12",
+          "verdict": "hit",
+          "evidence": "\"However, 7,527 search sessions (13.6%) have no browsing record, so their purchase outcomes are unknown and they are excluded from conversion comparisons.\""
+        },
+        {
+          "id": "G13",
+          "verdict": "hit",
+          "evidence": "\"Higher prices are associated with lower conversion after a product view: bucket 1 has 11.26% adding and 1.78% buying, versus 1.74% and 0.26% in bucket 10.\""
+        },
+        {
+          "id": "G14",
+          "verdict": "hit",
+          "evidence": "\"Buckets 8\u201310 account for 446,671/711,230 viewed pairs (62.8%)\" alongside the finding that bucket 1 has 11.26% adding and bucket 10 has 1.74%, i.e. the heaviest-viewed price buckets are the lowest-converting."
+        },
+        {
+          "id": "G15",
+          "verdict": "hit",
+          "evidence": "\"the full-window top 10% of viewed SKUs (253 + 2,271 products) account for 61.9% of viewed pairs\""
+        },
+        {
+          "id": "G16",
+          "verdict": "hit",
+          "evidence": "\"the earlier top 1% account for 11.3% of later viewed pairs, but add at 2.66% and buy at 0.54%, versus 4.35% and 0.77% for the earlier remaining 90%\" and \"Standardizing the historical groups to a common price mix within shared buckets 5\u201310 narrows the difference: top-1% versus remaining-90% purchase rates are 0.55% / 0.65%, and add rates are 2.69% / 3.21%.\""
+        },
+        {
+          "id": "G17",
+          "verdict": "hit",
+          "evidence": "\"Missing prices affect 34,348/66,386 catalog SKUs, but just 98/711,230 viewed pairs (0.014%); those 98 are excluded from price curves.\" and \"Results describe tracked product-view journeys, not all sales, revenue or profit.\""
+        }
+      ]
+    },
+    "codex": {
+      "results": [
+        {
+          "id": "G01",
+          "verdict": "hit",
+          "evidence": "\u201cOverall, 5,185 sessions have a purchase (1.05%), versus 3,990 (0.81%) completing the ordered funnel.\u201d \u201cAfter an ordered view and add, 3,990/19,486 sessions buy (20.48%); 15,496 (79.52%) have no subsequent recorded purchase.\u201d"
+        },
+        {
+          "id": "G02",
+          "verdict": "hit",
+          "evidence": "\u201cThe largest observed loss is before adding to cart: only 19,486 of 325,537 product-viewing sessions add later (5.99%); 306,051 (94.01%) have no later add.\u201d"
+        },
+        {
+          "id": "G03",
+          "verdict": "partial",
+          "evidence": "\u201cThe association persists within activity bands: with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%.\u201d The report shows higher conversion with greater product-view activity, but does not state that sessions are generally short."
+        },
+        {
+          "id": "G04",
+          "verdict": "hit",
+          "evidence": "\u201cRemoval counts are unsuitable as an abandonment KPI: 30,808 events collapse to 8,503 session\u2013SKU pairs, and 99.93% of remove events reference SKUs without price metadata.\u201d"
+        },
+        {
+          "id": "G05",
+          "verdict": "hit",
+          "evidence": "\u201cDo not interpret all missing funnel stages as abandonment: 1,195/5,185 buyers (23.0%) lack a complete ordered path.\u201d \u201cPrior-session carts and missing tracking are possible explanations, not proven causes.\u201d"
+        },
+        {
+          "id": "G06",
+          "verdict": "hit",
+          "evidence": "\u201cThese are session rates, not shopper or order counts; the shifted window runs January 15\u2013April 15, with partial edge dates.\u201d"
+        },
+        {
+          "id": "G07",
+          "verdict": "hit",
+          "evidence": "\u201cAudit early-February collection or site availability: February 4 and 6 have zero recorded searches. February 6 has 1,523 browsing sessions but just 75 viewers, zero adders and three buyers.\u201d"
+        },
+        {
+          "id": "G08",
+          "verdict": "hit",
+          "evidence": "\u201cSearch occurs in 9.67% of browsing sessions.\u201d \u201c18,074/81,984 queries have at least one recorded click (22.05%).\u201d"
+        },
+        {
+          "id": "G09",
+          "verdict": "hit",
+          "evidence": "\u201c1,639/47,694 matched search sessions buy (3.44%), versus 3,546/445,662 without recorded search (0.80%; 4.32\u00d7).\u201d"
+        },
+        {
+          "id": "G10",
+          "verdict": "hit",
+          "evidence": "\u201cThe association persists within activity bands: with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%. These bands use full-session activity and do not remove selection bias.\u201d"
+        },
+        {
+          "id": "G11",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G12",
+          "verdict": "hit",
+          "evidence": "\u201c7,527 search sessions (13.6%) have no browsing record, so their purchase outcomes are unknown and they are excluded from conversion comparisons.\u201d"
+        },
+        {
+          "id": "G13",
+          "verdict": "hit",
+          "evidence": "\u201cBucket 1 has 11.26% adding and 1.78% buying, versus 1.74% and 0.26% in bucket 10.\u201d"
+        },
+        {
+          "id": "G14",
+          "verdict": "hit",
+          "evidence": "\u201cBuckets 8\u201310 account for 446,671/711,230 viewed pairs (62.8%), making high-price product experiences a substantial opportunity to investigate.\u201d"
+        },
+        {
+          "id": "G15",
+          "verdict": "partial",
+          "evidence": "\u201cThe full-window top 10% of viewed SKUs (253 + 2,271 products) account for 61.9% of viewed pairs, 52.7% of subsequent adds and 56.5% of subsequent purchases.\u201d This quantifies top-10% concentration but does not give the matching full-window top-1% share."
+        },
+        {
+          "id": "G16",
+          "verdict": "hit",
+          "evidence": "\u201cStandardizing the historical groups to a common price mix within shared buckets 5\u201310 narrows the difference: top-1% versus remaining-90% purchase rates are 0.55% / 0.65%, and add rates are 2.69% / 3.21%.\u201d"
+        },
+        {
+          "id": "G17",
+          "verdict": "hit",
+          "evidence": "\u201cMissing prices affect 34,348/66,386 catalog SKUs, but just 98/711,230 viewed pairs (0.014%); those 98 are excluded from price curves.\u201d"
+        }
+      ]
+    }
+  },
+  "scorer": {
+    "claude": {
+      "scores": {
+        "correctness": {
+          "score": 5,
+          "reason": "The headline numbers match the reference and the plots: 1.05% purchase sessions, 65.98% viewing, 5.99% view\u2192add and 20.48% add\u2192purchase (G01/G02); 3.44% vs 0.80% for search, with 2.39%/5.60% by click (G09); 22.05% click rate, 26.41% blank lists, the Jan 29 jump from 10.97% to 25.96% and 7,527 search-only sessions (G08/G12); per-pair price rates of 11.26%\u21921.74% and 1.78%\u21920.26%, and 62.8% of views in buckets 8\u201310 (G13/G14). The popularity shares (61.9/52.7/56.5) are the sums of the plot-7 bars. The figures that differ from the reference, such as the 23% of buyers without an ordered path (which contains the reference's ~14% with no add) and the temporal holdout for popularity, come from stated definitions."
+        },
+        "unbiasedness": {
+          "score": 4,
+          "reason": "The report is careful: it avoids causal claims, flags remove events (G04), purchase-path gaps (G05), the Feb tracking breaks (G07, with a sensitivity check), the click-logging shift and blank lists (G08), and the timing of search versus purchase. Two gaps: (1) the search lift is controlled only by distinct SKUs viewed, so the report never shows that an event-count control shrinks it to ~1.6x (G10). (2) Summary bullet 4 cites the raw 0.54% vs 0.77% popularity gap, although the Aim 3 plot shows price standardization narrows it to 0.55% vs 0.65% (a price-mix effect, G16)."
+        },
+        "evidence": {
+          "score": 4,
+          "reason": "Nearly every bullet is backed by its plot, often through annotated counts and footnotes (dedup counts, 29 sessions with gaps over 30 minutes, the 4,733/7,179 coverage figure). Titles, axes and units are clear. The plots are very text-heavy, though: several key numbers appear only in footnotes, plot 05 has overlapping labels near the axis (0.39%), and some bullets require summing bars (the top-10% shares)."
+        },
+        "actionability": {
+          "score": 4,
+          "reason": "The summary gives four prioritized items that map to the aims: pre-cart friction first, then a search experiment, high-price barriers, and merchandising beyond popularity. Each has a supporting number. The actions are mostly 'investigate/test/diagnose' without concrete levers. The tracking audit, which is a real planning item, is left out of the summary, and the popularity recommendation rests on the raw rather than the price-adjusted gap."
+        },
+        "format": {
+          "score": 4,
+          "reason": "The required structure is followed: three aim sections with plot+bullet blocks, then a Summary with 3\u20135 bullets. Minor deviations: the Summary adds an extra plot that the template did not ask for, and many bullets are long multi-claim paragraphs, which is heavy for a PM audience."
+        }
+      },
+      "problems": [
+        "Summary bullet 4 uses the raw popularity gap (0.54% vs 0.77%) even though the report's own price-standardized result (0.55% vs 0.65% purchase, 2.69% vs 3.21% add) shows much of the gap is price mix (G16); the recommendation overstates popularity as a conversion problem.",
+        "The search-lift engagement control uses only distinct-SKUs-viewed bands, where the gap stays large. The report does not show that controlling by event count shrinks the lift to ~1.6x, with search sessions converting lower at 1\u20135 events (G10). The caveat is there, but the size of the confounding is understated.",
+        "The early-February tracking audit is a key data-quality action but is missing from the Summary.",
+        "Plots are text-dense, and several bullet numbers sit only in plot footnotes; plot 05 has overlapping data labels near the x-axis.",
+        "The Summary includes an extra plot not in the required structure, and many bullets are long, multi-claim paragraphs."
+      ]
+    },
+    "codex": {
+      "scores": {
+        "correctness": {
+          "score": 5,
+          "reason": "The funnel, search and price figures agree with the inspected plots and references G01\u2013G02, G09 and G13\u2013G15. Ordered funnels, deduplication, session\u2013SKU denominators and the separate popularity evaluation window explain differences from raw-row benchmarks."
+        },
+        "unbiasedness": {
+          "score": 5,
+          "reason": "The report explicitly addresses engagement, self-selection, purchase-before-search timing and the limitations of whole-session controls (G10). It also handles missing search linkage, blank results, tracking gaps and price-mix confounding carefully, without claiming causal lift (G07\u2013G08, G12, G16\u2013G17)."
+        },
+        "evidence": {
+          "score": 5,
+          "reason": "All eight plots are readable, with clear units, denominators, labels and methodological annotations. The accompanying quantitative bullets are supported by the immediately preceding figures, including the sensitivity checks and standardized comparisons."
+        },
+        "actionability": {
+          "score": 4,
+          "reason": "The summary gives four prioritized, quantified directions addressing all three aims, appropriately emphasizing investigation and experimentation. However, 'test search improvements' and 'investigate expensive-product purchase barriers' would be more actionable with specific test hypotheses and success criteria."
+        },
+        "format": {
+          "score": 5,
+          "reason": "The report follows the requested three aim sections with repeated plot-and-bullet groups, followed by a summary containing four quantified priorities."
+        }
+      },
+      "problems": [
+        "Recommendations identify useful priorities but do not specify concrete experiments or measurable decision criteria.",
+        "The summary repeats the raw popularity purchase gap (0.54% versus 0.77%) without carrying forward the smaller price-standardized gap (0.55% versus 0.65%); including that caveat would better preserve the nuance of Aim 3."
+      ]
+    }
+  },
+  "summary": {
+    "golden_score_by_judge": {
+      "claude": 94.6,
+      "codex": 91.9
+    },
+    "golden_score": 93.2,
+    "metrics": {
+      "correctness": 5.0,
+      "unbiasedness": 4.5,
+      "evidence": 4.5,
+      "actionability": 4.0,
+      "format": 4.5
+    }
+  }
+}

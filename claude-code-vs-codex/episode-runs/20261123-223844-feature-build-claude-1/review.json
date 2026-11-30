@@ -1,0 +1,71 @@
+{
+  "claude": {
+    "model": "opus",
+    "criteria": [
+      {
+        "id": "spec",
+        "score": 4,
+        "reason": "Covers almost everything. The model stores only `mid` or `title` (DM-04). The unique `{uid, mid}` index plus `findOneByMessageIdAndUserId` returns 400 on duplicates (FR-05/IF-07). `canAddMessage` gives 403 or 404 (IF-08/IF-09). `resolveTodoItems` produces the `available`/`deleted`/`noAccess` shapes of IF-06 and leaves out text, author and room name when access is lost (FR-22). `listTodos` computes `openCount` before filtering, and `byMessageDateDesc` puts own to-dos last (FR-18). The navbar badge, the two counted sections, the thread jump in `useGoToTodoMessage` and the `todos-changed` live update are all present. Nothing out of scope (reminders, due dates, reordering) is added. Gaps: a message with no copy in the trash is reported as `noAccess` rather than `deleted`. `todos.delete` declares a 403 it never returns. And `messageTs` of an unreadable message still decides its position when sorting by message date."
+      },
+      {
+        "id": "fit",
+        "score": 4,
+        "reason": "Mostly follows the house patterns. `TodosRaw` and `ITodosModel` use named methods with the `FindOptionsWithProjection` generics, are registered in `models.ts`/`proxies.ts`, and add their own indexes; no inline filters outside the models. Endpoints use the validated `API.v1.post/get` style with ajv schemas and `ExtractRoutesFromAPI`. Live updates follow the existing `notify.calendar` path (`api.broadcast` \u2192 `ListenersModule` \u2192 `notify-user`). There are i18n keys, a changeset and `docs/features/todos.md`. Deviations: `TodoRow` uses an inline `style={{cursor, font}}` and a raw `Box is='button'`, and `TodoItem`/`TodoItemMessage` put `fontScale`/`color` styling props on `Text` in screens, against docs/frontend/layout.md. The server error keys (`error-todo-*`) have no translations. The `useGoToRoom` `search` option and the new `Messages.findByIds`/`trashFindByIds` are enabling refactors mixed into the feature rather than separate commits below it."
+      },
+      {
+        "id": "reuse",
+        "score": 4,
+        "reason": "Reuses a lot of existing machinery: the message-action hook pattern (`useTodoMessageAction` sits beside `useStarMessageAction` in `MessageToolbarActionMenu`), `MessageStatusIndicatorItem` next to the star marker, the `notify-user` stream, `canAccessRoomAsync`, `getPaginationItems`, `useGoToRoom`, and `GenericMenu`/`GenericModal`/`Page`/`GenericNoResults`/`ContentColumn`. A separate private collection is the right call over the per-message `starred` array, which other users can see, but neither the code nor the docs explain how the feature relates to starring. Duplication: `TODO_TITLE_MAX_LENGTH` is defined on both client and server, the `'added' | 'messageDate'` union is repeated in about five places, the failure-to-HTTP mapping is copy-pasted in all three write endpoints, and `getRoomName` re-implements room display-name logic."
+      },
+      {
+        "id": "design",
+        "score": 4,
+        "reason": "Clean layering: model \u2192 `server/lib/todos` service (`createTodo`/`listTodos`/`updateTodo`/`deleteTodo`) with a separate `resolveTodoItems` \u2192 thin endpoints \u2192 React Query hooks \u2192 `*WithData` containers, presentational components and `layout/` containers. Functions are small and well named. Weak points: `listTodos` loads and resolves every to-do of the user and only then filters by `rid` and pages in memory. Because of that, each room's marker query (`useRoomTodos`) resolves the user's whole list. `countOpenByUserId` is dead code. `isDeleted(message) || !message` is redundant. A `TodoResult` failure union is invented where the codebase usually throws or returns `API.v1` errors."
+      },
+      {
+        "id": "tests",
+        "score": 4,
+        "reason": "Strong API coverage in `tests/end-to-end/api/todos.ts`: auth, create and duplicate handling, the 200/201-character boundary, 403/404, the list filter, paging and `openCount`, both sort orders, update/reopen, title on a message to-do, privacy against both the author and an admin, edited, deleted and lost-access messages. There are unit specs for `resolveTodoItems`, the service's sorting and validation, `fetchAllPages`, `getTodoRooms` and the title modal, and Playwright covers the menu, marker, badge, completion, own to-do validation and removal. Missing: multi-window live update (FR-23), thread navigation (FR-10), the sort/filter UI, mark incomplete and title editing in the UI, and a deleted room (DM-05). Title validation is tested in both Jest and Playwright, and `todos.test.ts` swaps model mocks mid-test."
+      }
+    ],
+    "summary": "The PR delivers the personal to-dos feature end to end with a clear split into model, service, REST and UI, and it reuses Rocket.Chat's message-action, status-indicator, notify-user stream and room-access machinery well, backed by thorough API tests. The main concerns are the in-memory list-then-filter design that `todos.list` and the per-room marker query depend on, a few layout-rule breaches and duplicated constants and error mapping, and missing UI tests for live updates, thread navigation and sort/filter."
+  },
+  "codex": {
+    "model": "gpt-6-astra",
+    "criteria": [
+      {
+        "id": "spec",
+        "score": 3,
+        "reason": "Implements most CRUD, ownership, sorting, filtering and API requirements without adding excluded features. However, useTodosChangedSubscription.ts invalidates only on to-do mutations, leaving displayed message edits, deletions and access changes without refresh wiring. resolveTodoItems.ts explicitly returns noAccess with an empty rid for fully vanished messages instead of Message deleted, and useTodoMessageAction.ts excludes readable Omnichannel messages."
+      },
+      {
+        "id": "fit",
+        "score": 4,
+        "reason": "Uses validated API.v1 endpoints, named model queries, BaseRaw writes, the existing notification broker, translation hooks and named layout components. However, ITodosModel.ts omits projection generics/options on its single-record finders and session options on writes. New error-todo-* reasons in server/lib/todos/todos.ts have no corresponding translations in en.i18n.json."
+      },
+      {
+        "id": "reuse",
+        "score": 4,
+        "reason": "Reuses message actions, notify-user streams, room authorization/navigation, React Query, GenericModal and Fuselage components. StatusIndicators.tsx explicitly places the private to-do marker beside the existing starred marker, although useRoomTodos.ts supplies a separate lookup rather than shared marker machinery. The 200-character title limit is duplicated between client and server."
+      },
+      {
+        "id": "design",
+        "score": 3,
+        "reason": "Separates persistence, authorization/resolution, endpoints, hooks and presentation clearly. However, listTodos resolves and sorts the entire selected collection before paging; fetchAllPages repeats that work for every page, and the badge also uses this expensive path. TodosRaw.countOpenByUserId is unused, while updateTodo applies combined title/completion changes through two separate writes."
+      },
+      {
+        "id": "tests",
+        "score": 3,
+        "reason": "API tests meaningfully cover validation, ownership including administrators, sorting, pagination, completion and message visibility; modal and browser tests cover useful user flows. Missing coverage includes cross-window updates, live message/access invalidation, private markers across users, thread/DM navigation, concurrent duplicate creation and room deletion. resolveTodoItems.test.ts also codifies the incorrect noAccess result for a vanished message."
+      }
+    ],
+    "summary": "The implementation has a solid architectural foundation and substantial API coverage, but message lifecycle synchronization and permanent-deletion handling leave specification gaps. Address those gaps, avoid repeatedly resolving the full list for pagination and counts, and add targeted regression tests before merging."
+  },
+  "mean": {
+    "spec": 3.5,
+    "fit": 4.0,
+    "reuse": 4.0,
+    "design": 3.5,
+    "tests": 3.5
+  }
+}

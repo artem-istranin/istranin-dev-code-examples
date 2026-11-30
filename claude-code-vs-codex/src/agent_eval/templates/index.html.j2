@@ -1,0 +1,63 @@
+{#- The introduction to all benchmarks: data/runs/index.html (report.build_intro). Results live in each paper. -#}
+{% extends "base.html.j2" %}
+{% from "macros.html.j2" import swatch, ref %}
+
+{% block title %}{{ names }} on Everyday Developer Work{% endblock %}
+
+{% block body %}
+<header><h1>{{ names }} on Everyday Developer Work</h1>
+<div class="subtitle">{{ rows|length }} benchmarks, one setup</div>
+<div class="authors">agent-eval</div><div class="affil">introduction · {{ date }}</div></header>
+
+<p>Comparisons of coding agents usually ask them to build an application from scratch, yet day-to-day team work looks
+different: making sense of data someone else collected, finding the bugs in code that already exists, adding a feature
+to a large codebase that has its own rules. We compare {{ names }} on {{ rows|length }} such tasks, each on real data or
+real open-source code, under the same conditions for both agents ({{ ref("tab", 1) }}).</p>
+
+<figure id="fig1">{{ pipeline }}
+<figcaption><b>Figure 1:</b> The contract every benchmark follows. Only the task changes between benchmarks; agents,
+sandbox and the way results are reported stay the same.</figcaption></figure>
+
+<p>A benchmark folder defines the task: one prompt, identical for both agents, and its inputs. The agent works
+headless in a Docker container that holds only those inputs, and the run records everything the agent did, how long
+it took and how many tokens it used. The output is then scored, by tests wherever possible and otherwise by model
+judges, and each benchmark has its own paper with the results.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> The benchmarks, in the order they were run. Each title
+links to its paper.</p><table class="wide">
+<thead><tr><th>Benchmark</th><th>The agent delivers</th><th>Scored by</th><th class="num">Time limit</th>
+<th class="num">Runs per agent</th></tr></thead><tbody>
+{% for r in rows %}
+{% set name = r.bench.short_title or r.bench.title %}
+<tr><td style="white-space:nowrap">{% if r.paper %}<a href="{{ r.bench.name }}.html" title="{{ r.bench.title }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</td>
+{% if r.kind == "ReportBenchmark" %}
+<td>a written analysis with plots</td><td>golden answers and a rubric, each graded by two model judges</td>
+{% elif r.kind == "CodeBenchmark" %}
+<td>tests and a written review</td><td>its tests, run against each planted bug; no model involved</td>
+{% else %}
+<td>a change to the application</td><td>hidden tests, one per requirement, and a blind code review by two model judges</td>
+{% endif %}
+<td class="num">{{ r.bench.time_limit_min }} min</td>
+{% set n = r.runs.values()|list %}
+<td class="num">{{ n[0] if n|unique|list|length == 1 else n|join(" / ") }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+
+<h2>Same conditions for both agents</h2><ul class="lim">
+{% for a in agents %}
+<li>{{ swatch(a) }} runs {{ a.model }} at {{ a.effort }} effort, CLI version {{ a.versions }}{% for b, model in a.exceptions %} (in the {{ b.name|replace("-", " ") }} benchmark {{ model }}, a lighter model, because the flagship model reached the
+account's usage limit){% endfor %}.</li>
+{% endfor %}
+<li><b>Isolated.</b> Each agent works alone, with every permission, inside its container, and sees neither this
+repository, nor the answers, nor other runs. Web search is switched off; where the task is code, the container has no
+internet at all, only a gateway to the agent's own model API.</li>
+<li><b>One run at a time.</b> Runs go one after another, never in parallel, so agents do not compete for the machine
+or a rate limit.</li>
+<li><b>Subscriptions, not API bills.</b> We model a developer on a monthly plan, where usage limits, not money, are the
+constraint, so the papers report minutes and tokens rather than dollars.</li>
+<li><b>One judge per vendor.</b> Where a model judges, one Claude and one OpenAI model judge independently, and both
+are shown, since a judge may favour its own vendor's agent.</li>
+<li><b>Few runs.</b> One to four runs per agent and benchmark: the results describe what happened, they are not
+statistically conclusive.</li>
+</ul>
+{% endblock %}

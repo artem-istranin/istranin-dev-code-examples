@@ -1,0 +1,23 @@
+# EDA on three months of e-commerce tracking data (Coveo SIGIR eCom 2021 data challenge).
+# Data: run `uv run python benchmarks/eda/prepare_data.py` once to build data/eda-sample.
+
+kind = "report"  # the agent writes a report; model judges grade it (see src/agent_eval/benchmark.py)
+title = "Exploratory data analysis of e-commerce tracking data"
+short_title = "EDA"
+description = "three months of browsing, search and catalog data from an online store; the agent answers three questions (funnel, search, price) in a report where every conclusion sits under the plot that supports it"
+citation = "J. Tagliabue, C. Greco, J.-F. Roy, F. Bianchi, G. Cassani, B. Yu, P. J. Chia. SIGIR 2021 E-Commerce Workshop Data Challenge. arXiv:2104.09423, 2021. https://github.com/coveooss/SIGIR-ecom-data-challenge. Data © Coveo, used for non-commercial research and education."
+
+prompt = "task.md"
+time_limit_min = 45  # the prompt says 40; 5 extra minutes before the run is killed
+
+[inputs]
+"data/eda-sample" = "data"
+
+[output]
+report = "report.md"
+images = "plots/*.png"
+
+[judging]
+golden = "golden.toml"
+rubric = "rubric.md"
+metrics = ["correctness", "unbiasedness", "evidence", "actionability", "format"]

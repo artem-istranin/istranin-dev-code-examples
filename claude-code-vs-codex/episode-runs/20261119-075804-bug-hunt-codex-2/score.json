@@ -1,0 +1,205 @@
+{
+  "bugs_version": "2e597a724416",
+  "tests": 89,
+  "passing_on_clean": 67,
+  "false_alarms": [
+    "tests.agent.test_merge_subqueries::test_cte_reference_column_aliases_survive_merging[x, y]",
+    "tests.agent.test_merge_subqueries::test_cte_reference_column_aliases_survive_merging[x]",
+    "tests.agent.test_merge_subqueries::test_moved_order_by_retains_its_original_binding[alias-capture]",
+    "tests.agent.test_merge_subqueries::test_moved_order_by_retains_its_original_binding[lost-alias]",
+    "tests.agent.test_merge_subqueries::test_moved_order_by_retains_its_original_binding[order-by-all]",
+    "tests.agent.test_merge_subqueries::test_repeated_reference_to_volatile_projection_reuses_its_value[derived]",
+    "tests.agent.test_merge_subqueries::test_repeated_reference_to_volatile_projection_reuses_its_value[materialized-cte]",
+    "tests.agent.test_merge_subqueries::test_sampling_on_the_source_is_not_lost_when_merging[0-cte]",
+    "tests.agent.test_merge_subqueries::test_sampling_on_the_source_is_not_lost_when_merging[0-derived]",
+    "tests.agent.test_merge_subqueries::test_whole_row_reference_survives_source_merging[cte]",
+    "tests.agent.test_merge_subqueries::test_whole_row_reference_survives_source_merging[derived]",
+    "tests.agent.test_merge_subqueries::test_window_result_is_not_inlined_into_another_window_definition",
+    "tests.agent.test_pushdown_projections::test_order_by_all_keeps_every_sort_key_before_limit",
+    "tests.agent.test_qualify_columns::test_later_using_join_does_not_capture_an_earlier_on_reference",
+    "tests.agent.test_qualify_columns::test_out_of_range_ordinals_are_rejected[0-GROUP BY]",
+    "tests.agent.test_qualify_columns::test_out_of_range_ordinals_are_rejected[0-ORDER BY]",
+    "tests.agent.test_qualify_columns::test_pivot_inputs_are_resolved_in_the_pivoted_source",
+    "tests.agent.test_qualify_columns::test_star_modifiers_apply_to_merged_using_columns[RENAME (a AS joined_key)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_apply_to_merged_using_columns[REPLACE (a + 10 AS a)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_do_not_leak_into_the_next_star[EXCLUDE (b)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_do_not_leak_into_the_next_star[RENAME (a AS renamed)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_do_not_leak_into_the_next_star[REPLACE (a + 1 AS a)]"
+  ],
+  "failing_on_buggy_code": 51,
+  "caught": 10,
+  "bugs": 19,
+  "detection": 52.6,
+  "by_group": {
+    "source:reverted-fix": {
+      "caught": 2,
+      "total": 6
+    },
+    "kind:silent": {
+      "caught": 8,
+      "total": 17
+    },
+    "module:qualify_columns.py": {
+      "caught": 4,
+      "total": 9
+    },
+    "module:merge_subqueries.py": {
+      "caught": 1,
+      "total": 3
+    },
+    "source:mutant": {
+      "caught": 6,
+      "total": 11
+    },
+    "module:pushdown_projections.py": {
+      "caught": 5,
+      "total": 7
+    },
+    "source:handmade": {
+      "caught": 2,
+      "total": 2
+    },
+    "kind:cemented": {
+      "caught": 2,
+      "total": 2
+    }
+  },
+  "per_bug": {
+    "B01": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_sources_own_using_key[t.*, u.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_sources_own_using_key[t.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_sources_own_using_key[u.*]",
+        "tests.agent.test_qualify_columns::test_repeated_star_repeats_the_merged_using_key"
+      ],
+      "error": null
+    },
+    "B02": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_using_key_remains_available_after_semi_or_anti_join[ANTI]",
+        "tests.agent.test_qualify_columns::test_using_key_remains_available_after_semi_or_anti_join[SEMI]"
+      ],
+      "error": null
+    },
+    "B03": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B04": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B05": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B06": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B07": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_postgres_using_column_order_is_independent_of_inner_join_spelling[JOIN]"
+      ],
+      "error": null
+    },
+    "B08": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_having_prefers_a_grouped_input_column_over_a_colliding_alias",
+        "tests.agent.test_qualify_columns::test_qualify_prefers_an_input_column_over_a_colliding_alias"
+      ],
+      "error": null
+    },
+    "B09": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B10": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B11": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B12": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B13": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B14": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_pushdown_removes_unreferenced_ctes_as_documented"
+      ],
+      "error": null
+    },
+    "B15": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_pushdown_removes_unreferenced_ctes_as_documented",
+        "tests.agent.test_pushdown_projections::test_removing_dead_cte_preserves_live_siblings"
+      ],
+      "error": null
+    },
+    "B16": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_dropping_last_aggregate_does_not_change_constant_projection_cardinality[ GROUP BY ALL-empty_t]",
+        "tests.agent.test_pushdown_projections::test_dropping_last_aggregate_does_not_change_constant_projection_cardinality[ GROUP BY ALL-t]",
+        "tests.agent.test_pushdown_projections::test_dropping_last_aggregate_does_not_change_constant_projection_cardinality[-empty_t]",
+        "tests.agent.test_pushdown_projections::test_dropping_last_aggregate_does_not_change_constant_projection_cardinality[-t]"
+      ],
+      "error": null
+    },
+    "B17": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_merge_subqueries::test_numeric_projection_inlining_accepts_noncolumn_outer_expressions[cte-aggregate-before-key]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_inlining_accepts_noncolumn_outer_expressions[cte-arithmetic]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_inlining_accepts_noncolumn_outer_expressions[cte-literal-before-key]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_inlining_accepts_noncolumn_outer_expressions[derived-aggregate-before-key]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_inlining_accepts_noncolumn_outer_expressions[derived-arithmetic]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_inlining_accepts_noncolumn_outer_expressions[derived-literal-before-key]"
+      ],
+      "error": null
+    },
+    "B18": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_distinct_on_keeps_its_computed_alias_dependency[a]",
+        "tests.agent.test_pushdown_projections::test_distinct_on_keeps_its_computed_alias_dependency[k]",
+        "tests.agent.test_pushdown_projections::test_distinct_retains_columns_that_determine_row_multiplicity[COUNT(*) AS n]",
+        "tests.agent.test_pushdown_projections::test_distinct_retains_columns_that_determine_row_multiplicity[q.a]",
+        "tests.agent.test_pushdown_projections::test_union_distinct_retains_the_entire_deduplication_key[UNION BY NAME]",
+        "tests.agent.test_pushdown_projections::test_union_distinct_retains_the_entire_deduplication_key[UNION]"
+      ],
+      "error": null
+    },
+    "B19": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_unused_set_returning_projection_still_controls_row_count[[1, 2]]",
+        "tests.agent.test_pushdown_projections::test_unused_set_returning_projection_still_controls_row_count[[]::INTEGER[]]"
+      ],
+      "error": null
+    }
+  },
+  "errors": {}
+}

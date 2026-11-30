@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/pushdown_projections.py
++++ b/sqlglot/optimizer/pushdown_projections.py
+@@ -140,7 +140,7 @@
+             windows = query.args.get("windows")
+             return ProjectionReachability(
+                 scopes=scopes,
+-                live={scope: 1},
++                live={scope: 0},
+                 selections={scope: [1] * len(query.selects)},
+                 is_agg={scope: any(projection_has_aggregate(s, windows) for s in query.selects)},
+                 group_by_ordinals={scope: _group_by_ordinal_refs(query)},

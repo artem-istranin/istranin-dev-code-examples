@@ -1,0 +1,25 @@
+{
+  "commit": "62e0e5ac58",
+  "failed": [
+    "/chat.sendMessage",
+    "/chat.update",
+    "Edit rules",
+    "[/uploads.delete]",
+    "[Chat]",
+    "oembed",
+    "should embed an image preview if message has an image url",
+    "should embed only the oembed source url when the provider response has no string values",
+    "should embed the metadata of a rich oembed provider response",
+    "should generate previews of chosen URL when the previewUrls array is provided",
+    "should have an iframe oembed with style max-width",
+    "should let the author edit",
+    "should not embed metadata when the oembed provider responds with an error",
+    "should not generate previews if an empty array of URL to preview is provided",
+    "should not generate previews if the message contains more than five external URL",
+    "should refuse the author and keep the text",
+    "should remove the file from its message when the sender deletes it",
+    "when the edit time limit has passed",
+    "with the bypass-time-limit-edit-and-delete permission"
+  ],
+  "note": "Tests that failed or were cancelled in at least one of two runs on the unchanged app (timeouts on the dev server, link previews without the mock web server)."
+}

@@ -1,0 +1,56 @@
+{#- One run's supplement: data/runs/<id>/report.html. All values come from report.supplement_context(). -#}
+{% extends "base.html.j2" %}
+{% from "macros.html.j2" import swatch, vendor %}
+
+{% block title %}{{ label }}: {{ bench.title }}{% endblock %}
+
+{% block body %}
+<p class="back"><a href="../{{ bench.name }}.html">← back to the paper</a></p>
+<header><h1>Supplement: {{ label }}</h1><div class="affil">run <i>{{ meta.run_id }}</i> · {{ meta.cli_version }}</div></header>
+
+<div class="tbl"><p class="tcap"><b>Table S1:</b> Run summary.</p><table><tbody>
+<tr><td>Agent</td><td>{{ swatch(agent) }} · {{ meta.model }}, {{ meta.effort }} effort</td></tr>
+<tr><td>Status</td><td>{{ meta.status }}, {{ meta.duration_min|num(1) }} min</td></tr>
+<tr><td>Tokens</td><td>{{ usage.input_tokens|num(0) }} input · {{ usage.cached_input_tokens|num(0) }} cached · {{ usage.output_tokens|num(0) }} output</td></tr>
+<tr><td>Golden score <i>S</i></td><td>{{ summary.golden_score|num(1) }}
+({% for key, s in summary.golden_score_by_judge.items() %}{{ vendor(key) }} judge {{ s|num(1) }}{{ " · " if not loop.last }}{% endfor %})</td></tr>
+</tbody></table></div>
+
+<div class="tbl"><p class="tcap"><b>Table S2:</b> Stage 1, golden answers, with the sentence each judge quoted as evidence.</p>
+<table class="wide"><thead><tr><th>ID</th><th>Golden answer</th><th>Judge</th><th class="c">Verdict</th><th>Evidence</th></tr></thead>
+<tbody>
+{% for row in golden_rows %}
+  {% set n = golden_vendors|length %}
+  {% for key in golden_vendors %}{% set v = row.verdicts[loop.index0] %}
+<tr{% if loop.first %} class="mid"{% endif %}>
+    {% if loop.first %}<td rowspan="{{ n }}">{{ row.id }}</td><td rowspan="{{ n }}">{{ row.title }}</td>{% endif %}
+    <td>{{ vendor(key) }}</td>
+    {% if v %}<td class="c {{ v.verdict }}">{{ v.mark }}</td><td><small>{{ v.evidence or "–" }}</small></td>
+    {% else %}<td></td><td></td>{% endif %}</tr>
+  {% endfor %}
+{% endfor %}
+</tbody></table></div>
+
+<div class="tbl"><p class="tcap"><b>Table S3:</b> Stage 2, rubric scores with each scorer's reason.</p>
+<table class="wide"><thead><tr><th>Metric</th><th>Scorer</th><th class="num">Score</th><th>Reason</th></tr></thead>
+<tbody>
+{% for m in bench.judging.metrics %}
+  {% for key, answer in scorer.items() %}
+<tr{% if loop.first %} class="mid"{% endif %}>
+    {% if loop.first %}<td rowspan="{{ scorer|length }}"><i>{{ m }}</i></td>{% endif %}
+    <td>{{ vendor(key) }}</td>
+    {% if answer.scores %}<td class="num">{{ answer.scores[m].score }}</td><td><small>{{ answer.scores[m].reason }}</small></td>
+    {% else %}<td></td><td><small>{{ (answer.error or "")[:200] }}</small></td>{% endif %}</tr>
+  {% endfor %}
+{% endfor %}
+</tbody></table></div>
+
+<h3>Problems named by the scorers</h3><ul class="lim">
+{% for key, text in problems %}
+<li><b>{{ vendor(key) }} scorer:</b> {{ text }}</li>
+{% else %}<li>None.</li>{% endfor %}
+</ul>
+
+<h2>S4&ensp;The agent's report</h2><p>Rendered from <i>{{ bench.output.report }}</i> exactly as the agent wrote it.</p>
+<div class="agent">{% if agent_report %}{{ agent_report }}{% else %}<p>No {{ bench.output.report }} produced.</p>{% endif %}</div>
+{% endblock %}

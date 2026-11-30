@@ -1,0 +1,34 @@
+--- a/sqlglot/optimizer/pushdown_projections.py
++++ b/sqlglot/optimizer/pushdown_projections.py
+@@ -515,7 +515,7 @@
+     """Whether a projection aggregates rows, reads columns, or contains a set-returning function."""
+     has_aggregate_or_window = has_column = has_srf = False
+     for node in find_all_in_scope(
+-        selection, exp.AggFunc, exp.Window, exp.Column, *exp.SET_RETURNING_FUNCTIONS
++        selection, exp.AggFunc, exp.Window, exp.Column
+     ):
+         if isinstance(node, (exp.AggFunc, exp.Window)):
+             has_aggregate_or_window = True
+--- a/tests/fixtures/optimizer/pushdown_projections.sql
++++ b/tests/fixtures/optimizer/pushdown_projections.sql
+@@ -198,16 +198,16 @@
+ WITH cte1 AS (SELECT x.a AS a FROM x AS x GROUP BY x.a), cte2 AS (SELECT cte1.a AS a, COUNT(*) AS cnt FROM cte1 AS cte1 GROUP BY cte1.a) SELECT cte2.a AS a, cte2.cnt AS cnt FROM cte2 AS cte2;
+ 
+ --------------------------------------
+--- Set-returning functions affect cardinality and are retained even when unused
++-- Set-returning functions
+ --------------------------------------
+ SELECT d FROM (SELECT EXPLODE(e) AS col, d FROM w);
+-SELECT _0.d AS d FROM (SELECT EXPLODE(w.e) AS col, w.d AS d FROM w AS w) AS _0;
++SELECT _0.d AS d FROM (SELECT w.d AS d FROM w AS w) AS _0;
+ 
+ SELECT d FROM (SELECT POSEXPLODE(e) AS col, d FROM w);
+-SELECT _0.d AS d FROM (SELECT POSEXPLODE(w.e) AS col, w.d AS d FROM w AS w) AS _0;
++SELECT _0.d AS d FROM (SELECT w.d AS d FROM w AS w) AS _0;
+ 
+ SELECT d FROM (SELECT INLINE(e) AS col, d FROM w);
+-SELECT _0.d AS d FROM (SELECT INLINE(w.e) AS col, w.d AS d FROM w AS w) AS _0;
++SELECT _0.d AS d FROM (SELECT w.d AS d FROM w AS w) AS _0;
+ 
+ -- Window functions do not affect cardinality and stay prunable
+ SELECT d FROM (SELECT d, ROW_NUMBER() OVER (PARTITION BY e ORDER BY d) AS rn FROM w);

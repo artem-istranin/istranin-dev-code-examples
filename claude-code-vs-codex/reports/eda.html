@@ -1,0 +1,906 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Exploratory data analysis of e-commerce tracking data: Claude Code and Codex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>/* The paper's look (see DESIGN.md). Inlined into every page, so each HTML file is self-contained. */
+:root { --ink:#1a1a1a; --muted:#5f5f5a; --rule:#1a1a1a; --hair:#c9c9c3; --desk:#d6d6d2; --link:#1f4e9c;
+  --hit:#d7ead9; --partial:#f6ebcc; --contra:#f4d3cf; }
+* { box-sizing:border-box }
+html { background:var(--desk) }
+body { margin:0; color:var(--ink); font:18px/1.5 'STIX Two Text','Times New Roman',serif;
+  font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased }
+::selection { background:#cfe0f3 }
+a { color:var(--link); text-decoration:none } a:hover { text-decoration:underline; text-underline-offset:2px }
+a:focus-visible { outline:1.5px solid var(--link); outline-offset:2px }
+.page { position:relative; max-width:920px; margin:40px auto; padding:76px 88px 88px; background:#fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.14), 0 14px 40px rgba(0,0,0,.16) }
+header { text-align:center; margin-bottom:34px }
+h1 { font-size:30px; line-height:1.34; font-weight:700; margin:0 auto 18px; max-width:700px; text-wrap:balance }
+.subtitle { font-size:20px; font-style:italic; margin:-6px 0 18px }
+.authors { font-size:18px } .affil { font-size:15.5px; color:var(--muted); margin-top:2px }
+.abstract { max-width:740px; margin:0 auto 40px; padding:16px 24px 6px; border:.8px solid var(--rule); font-size:16.5px; text-align:justify; hyphens:auto }
+.abstract h2 { text-align:center; font-size:17px; margin:0 0 8px }
+h2 { font-size:21px; margin:44px 0 12px } h3 { font-size:18px; margin:26px 0 8px }
+p { margin:0 0 12px; text-align:justify; hyphens:auto }
+.eq { display:grid; grid-template-columns:1fr auto 1fr; margin:14px 0 16px; font-size:18px } .eq .n { justify-self:end }
+figure { margin:28px 0 30px } figure svg { width:100%; height:auto; display:block }
+figcaption, .tcap { font-size:15.5px; line-height:1.45; text-align:justify; hyphens:auto }
+figcaption { margin-top:10px } .tcap { margin:0 0 8px }
+.tbl { overflow-x:auto; margin:26px 0 30px }
+table { border-collapse:collapse; margin:0 auto; font-size:15.5px; font-variant-numeric:tabular-nums lining-nums }
+table.wide { width:100% }
+thead th { border-top:1.6px solid var(--rule); border-bottom:.8px solid var(--rule); font-weight:600;
+  font-variant-caps:all-small-caps; letter-spacing:.04em; font-size:17px;
+  padding:7px 10px; text-align:left; white-space:nowrap }
+tbody td { padding:4px 10px; vertical-align:top }
+thead tr.group th { border-bottom:none; padding-bottom:0 } thead tr.group th[rowspan] { border-bottom:.8px solid var(--rule); vertical-align:bottom }
+thead tr.group + tr th { border-top:none } thead th.run { font-variant-caps:normal; padding-top:3px }
+tbody tr:last-child td { border-bottom:1.6px solid var(--rule) }
+tfoot td { padding:5px 10px; border-bottom:1.6px solid var(--rule); font-weight:600 }
+tfoot tr:not(:last-child) td { border-bottom:none }
+tbody tr.mid td { border-top:.8px solid var(--rule) }
+td.num, th.num { text-align:right } td.nw { white-space:nowrap } td.c, th.c { text-align:center }
+td.hit { background:var(--hit) } td.partial { background:var(--partial) } td.contradicted { background:var(--contra) }
+.sw { display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:1px }
+.sw.circle { border-radius:50% }
+.muted { color:var(--muted) } small { font-size:13.5px }
+ul.lim { padding-left:22px; margin:0 0 12px } ul.lim li { margin-bottom:6px; text-align:justify }
+.refs { font-size:15.5px } .refs p { padding-left:28px; text-indent:-28px }
+.prompt { font-size:15px; border:.8px solid var(--hair); padding:6px 22px 4px; background:#fbfbf9 }
+.prompt h1 { font-size:19px; text-align:left; margin:12px 0 } .prompt h2 { font-size:17px; margin:18px 0 6px }
+.prompt h3 { font-size:15.5px; margin:14px 0 6px } .prompt h4, .prompt h5, .prompt h6 { font-size:15px; margin:12px 0 4px }
+code, pre { font-family:'Courier Prime','Courier New',monospace; font-size:.88em }
+.prompt pre, .agent pre { white-space:pre-wrap; background:#f4f4f1; padding:10px; line-height:1.4 }
+.prompt table { margin:12px 0 14px }
+.agent { border:.8px solid var(--hair); padding:10px 30px 20px; font-size:16px }
+.agent img { max-width:100%; display:block; margin:10px auto }
+.agent h1 { font-size:22px; text-align:left } .agent h2 { font-size:18px; margin-top:26px }
+.agent h3 { font-size:16px; margin:18px 0 6px } .agent h4 { font-size:15px }
+.back { font-size:15px; margin:-40px 0 34px }
+@media (max-width:760px) {
+  .page { margin:0; padding:36px 16px 48px; box-shadow:none }
+  body { font-size:17px } h1 { font-size:25px }
+  .agent { padding:6px 12px 14px }
+}</style></head>
+<body><main class="page">
+<header><h1>Claude Code and Codex on Everyday Developer Work</h1>
+<div class="subtitle">Exploratory data analysis of e-commerce tracking data</div>
+<div class="authors">agent-eval</div><div class="affil">benchmark <i>eda</i> · 17 November 2026</div></header>
+
+<section class="abstract"><h2>Abstract</h2><p>We compare Claude Code and Codex on exploratory data analysis:
+three months of browsing, search and catalog data from an online store; the agent answers three questions (funnel, search, price) in a report where every conclusion sits under the plot that supports it <a href="#ref1">[1]</a>. Each agent runs headless in an identical Docker sandbox. Its report is graded twice,
+by cheap judge models against 17 golden answers and by expensive scorer models on
+5 rubric metrics, each stage with one Claude and one OpenAI model.
+Claude Code (opus, high effort; <i>n</i>&nbsp;=&nbsp;4) reached a golden score of
+<b><i>S</i>&nbsp;=&nbsp;94.4</b> and averaged <b>3.77/5</b> on the rubric,
+in 5.0 min per run.
+Codex (gpt-6-astra, high effort; <i>n</i>&nbsp;=&nbsp;4) reached a golden score of
+<b><i>S</i>&nbsp;=&nbsp;81.3</b> and averaged <b>4.53/5</b> on the rubric,
+in 14.4 min per run.
+The rubric depends on who scores it: the Claude scorer gave Claude Code 4.15 and Codex 4.25;
+the OpenAI scorer gave Claude Code 3.40 and Codex 4.80.
+With at most 4 runs per agent, these results are descriptive, not statistically conclusive.</p></section>
+
+<h2>1&ensp;Setup</h2>
+<p><b>The data.</b> It comes from a public e-commerce data challenge <a href="#ref1">[1]</a> and is mounted read-only
+into the agent's container next to an empty workspace, where the agent writes its report and plots. The setup all
+benchmarks share (sandbox, isolation, one run at a time) is described in the <a href="index.html">introduction</a>.
+Two judging stages grade the report; one supplement per run holds every verdict with its quoted evidence.</p>
+
+<p><b>Agents and judges.</b> Both agents use their vendor's flagship model at the same nominal effort
+(<a href="#tab1">Table 1</a>). Each judging stage runs once with a Claude model and once with an OpenAI model, so no vendor
+grades only its own agent.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> Models used as agents and as judges.</p><table>
+<thead><tr><th>Role</th><th>Who</th><th>Model</th><th>Effort</th><th>CLI version / tier</th></tr></thead>
+<tbody>
+<tr><td>Agent</td><td><span class="sw circle" style="background:#c2603b"></span>Claude Code</td><td>opus</td><td>high</td><td>2.1.325 (Claude Code)</td></tr>
+<tr><td>Agent</td><td><span class="sw" style="background:#3d8bc4"></span>Codex</td><td>gpt-6-astra</td><td>high</td><td>codex-cli 0.169.0</td></tr>
+<tr class="mid"><td>Golden judge</td><td>Claude</td>
+<td>haiku</td><td>high</td><td>cheap</td></tr>
+<tr><td>Golden judge</td><td>OpenAI</td>
+<td>gpt-6-luna</td><td>high</td><td>cheap</td></tr>
+<tr class="mid"><td>Rubric scorer</td><td>Claude</td>
+<td>opus</td><td>high</td><td>expensive</td></tr>
+<tr><td>Rubric scorer</td><td>OpenAI</td>
+<td>gpt-6-astra</td><td>high</td><td>expensive</td></tr>
+</tbody></table></div>
+
+<p><b>Scoring.</b> Stage 1 checks each golden answer <i>g</i> with weight <i>w<sub>g</sub></i> and assigns
+<i>p<sub>g</sub></i> = 1 (hit), ½ (partial), 0 (miss) or −2 (contradicted, i.e. the report states something wrong). A wrong statement costs more than a
+missing one, because a reader acts on it.
+The golden score <i>S</i> of a run is the average over both judges of Eq. (1); it is a weighted score, not a plain share of answers found.
+The golden answers were drafted with the help of Claude Fable 5.2 and GPT Astra 6.2, both with high reasoning,
+then verified with SQL on the same data the agents see and reviewed by hand.</p>
+<div class="eq"><span></span><span><i>S</i> = 100 · Σ<sub><i>g</i></sub> <i>w<sub>g</sub></i> <i>p<sub>g</sub></i> / Σ<sub><i>g</i></sub> <i>w<sub>g</sub></i>,
+&ensp; Σ<sub><i>g</i></sub> <i>w<sub>g</sub></i> = 37.</span><span class="n">(1)</span></div>
+<p>Stage 2 scores <i>correctness</i>, <i>unbiasedness</i>, <i>evidence</i>, <i>actionability</i>, <i>format</i> from 1 to 5 with a written reason;
+the scorers also look at the plots. A metric's value is the mean of both scorers.
+Both stages answer in JSON constrained by a schema; their prompts are given verbatim in
+<a href="#appB">Appendix B</a> and <a href="#appC">Appendix C</a>.</p>
+
+<p><b>Resources.</b> We model a developer's daily work on a regular monthly subscription, not on API billing.
+In that setting money per run is not the constraint; usage limits are. We therefore report tokens, split into
+fresh input, cached input and output, as the measure of how quickly a task burns through those limits,
+together with wall-clock time.</p>
+
+<h2>2&ensp;Results</h2>
+<p><a href="#fig1">Figure 1</a> summarises both stages per agent.
+Bars show the mean over runs, markers the individual runs and whiskers their range.
+All runs found G02, G05, G08, G09, G12, G13; every golden answer was found by at least one run.
+<a href="#tab2">Table 2</a> lists every golden answer per run.
+The two stages measure different things: <i>S</i> counts which known facts and pitfalls a report contains,
+while the rubric rates how well the report argues whatever it says (arithmetic, consistency with its own plots,
+evidence, format), with no checklist. An agent can therefore lead on one and trail on the other.</p>
+
+<figure id="fig1"><svg viewBox="0 0 790 320" role="img" aria-label="Golden score S and Rubric score (1–5) per agent" font-family="'STIX Two Text', 'Times New Roman', serif" xmlns="http://www.w3.org/2000/svg"><line x1="58" x2="210" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="58" x2="210" y1="215.5" y2="215.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="215.5" y2="215.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="219.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >25</text>
+<line x1="58" x2="210" y1="161.0" y2="161.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="161.0" y2="161.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="165.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >50</text>
+<line x1="58" x2="210" y1="106.5" y2="106.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="106.5" y2="106.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="110.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >75</text>
+<line x1="58" x2="210" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >100</text>
+<line x1="58" x2="58" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="58" x2="210" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="96.0" x2="96.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="96.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code</text>
+<line x1="172.0" x2="172.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="172.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex</text>
+<text x="14.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 14 161.0)">Golden score S</text>
+<rect x="79.0" y="64.3" width="34.0" height="205.7" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code: mean 94.4, n = 4</title></rect>
+<line x1="96.0" x2="96.0" y1="56.4" y2="69.9" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="92.0" x2="100.0" y1="56.4" y2="56.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="92.0" x2="100.0" y1="69.9" y2="69.9" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="88.5" cy="69.9" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 1 = 91.8</title></circle>
+<circle cx="93.5" cy="60.9" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 2 = 95.9</title></circle>
+<circle cx="98.5" cy="69.9" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 3 = 91.8</title></circle>
+<circle cx="103.5" cy="56.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 4 = 98.0</title></circle>
+<text x="96.0" y="50.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >94.4</text>
+<rect x="155.0" y="92.8" width="34.0" height="177.2" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex: mean 81.3, n = 4</title></rect>
+<line x1="172.0" x2="172.0" y1="66.8" y2="109.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="168.0" x2="176.0" y1="66.8" y2="66.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="168.0" x2="176.0" y1="109.3" y2="109.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="161.1" y="63.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 1 = 93.2</title></rect>
+<rect x="166.1" y="105.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 2 = 73.7</title></rect>
+<rect x="171.1" y="89.8" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 3 = 81.1</title></rect>
+<rect x="176.1" y="98.5" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 4 = 77.1</title></rect>
+<text x="172.0" y="60.8" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >81.3</text>
+<text x="6.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >a</text>
+<line x1="300" x2="772" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="300" x2="772" y1="226.4" y2="226.4" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="226.4" y2="226.4" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="230.4" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >1</text>
+<line x1="300" x2="772" y1="182.8" y2="182.8" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="182.8" y2="182.8" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="186.8" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >2</text>
+<line x1="300" x2="772" y1="139.2" y2="139.2" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="139.2" y2="139.2" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="143.2" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >3</text>
+<line x1="300" x2="772" y1="95.6" y2="95.6" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="95.6" y2="95.6" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="99.6" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >4</text>
+<line x1="300" x2="772" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >5</text>
+<line x1="300" x2="300" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="300" x2="772" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="347.2" x2="347.2" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="347.2" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >correctness</text>
+<line x1="441.6" x2="441.6" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="441.6" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >unbiasedness</text>
+<line x1="536.0" x2="536.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="536.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >evidence</text>
+<line x1="630.4" x2="630.4" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="630.4" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >actionability</text>
+<line x1="724.8" x2="724.8" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="724.8" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >format</text>
+<text x="256.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 256 161.0)">Rubric score (1–5)</text>
+<rect x="319.2" y="106.5" width="26.0" height="163.5" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · correctness: mean 3.75, n = 4</title></rect>
+<line x1="332.2" x2="332.2" y1="73.8" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="328.2" x2="336.2" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="328.2" x2="336.2" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="324.7" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · correctness: run 1 = 3.50</title></circle>
+<circle cx="329.7" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · correctness: run 2 = 3.50</title></circle>
+<circle cx="334.7" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · correctness: run 3 = 3.50</title></circle>
+<circle cx="339.7" cy="73.8" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · correctness: run 4 = 4.50</title></circle>
+<text x="332.2" y="67.8" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.75</text>
+<rect x="349.2" y="52.0" width="26.0" height="218.0" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · correctness: mean 5.00, n = 4</title></rect>
+<line x1="362.2" x2="362.2" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="358.2" x2="366.2" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="358.2" x2="366.2" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="351.3" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · correctness: run 1 = 5.00</title></rect>
+<rect x="356.3" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · correctness: run 2 = 5.00</title></rect>
+<rect x="361.3" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · correctness: run 3 = 5.00</title></rect>
+<rect x="366.3" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · correctness: run 4 = 5.00</title></rect>
+<text x="362.2" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >5.00</text>
+<rect x="413.6" y="117.4" width="26.0" height="152.6" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · unbiasedness: mean 3.50, n = 4</title></rect>
+<line x1="426.6" x2="426.6" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="422.6" x2="430.6" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="422.6" x2="430.6" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="419.1" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · unbiasedness: run 1 = 3.50</title></circle>
+<circle cx="424.1" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · unbiasedness: run 2 = 3.50</title></circle>
+<circle cx="429.1" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · unbiasedness: run 3 = 3.50</title></circle>
+<circle cx="434.1" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · unbiasedness: run 4 = 3.50</title></circle>
+<text x="426.6" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="443.6" y="73.8" width="26.0" height="196.2" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · unbiasedness: mean 4.50, n = 4</title></rect>
+<line x1="456.6" x2="456.6" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="452.6" x2="460.6" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="452.6" x2="460.6" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="445.7" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · unbiasedness: run 1 = 4.50</title></rect>
+<rect x="450.7" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · unbiasedness: run 2 = 4.50</title></rect>
+<rect x="455.7" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · unbiasedness: run 3 = 4.50</title></rect>
+<rect x="460.7" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · unbiasedness: run 4 = 4.50</title></rect>
+<text x="456.6" y="67.8" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.50</text>
+<rect x="508.0" y="117.4" width="26.0" height="152.6" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · evidence: mean 3.50, n = 4</title></rect>
+<line x1="521.0" x2="521.0" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="517.0" x2="525.0" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="517.0" x2="525.0" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="513.5" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · evidence: run 1 = 3.50</title></circle>
+<circle cx="518.5" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · evidence: run 2 = 3.50</title></circle>
+<circle cx="523.5" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · evidence: run 3 = 3.50</title></circle>
+<circle cx="528.5" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · evidence: run 4 = 3.50</title></circle>
+<text x="521.0" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="538.0" y="68.3" width="26.0" height="201.7" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · evidence: mean 4.62, n = 4</title></rect>
+<line x1="551.0" x2="551.0" y1="52.0" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="547.0" x2="555.0" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="547.0" x2="555.0" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="540.1" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · evidence: run 1 = 4.50</title></rect>
+<rect x="545.1" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · evidence: run 2 = 4.50</title></rect>
+<rect x="550.1" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · evidence: run 3 = 4.50</title></rect>
+<rect x="555.1" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · evidence: run 4 = 5.00</title></rect>
+<text x="551.0" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.62</text>
+<rect x="602.4" y="101.1" width="26.0" height="168.9" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · actionability: mean 3.88, n = 4</title></rect>
+<line x1="615.4" x2="615.4" y1="73.8" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="611.4" x2="619.4" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="611.4" x2="619.4" y1="117.4" y2="117.4" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="607.9" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · actionability: run 1 = 3.50</title></circle>
+<circle cx="612.9" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · actionability: run 2 = 3.50</title></circle>
+<circle cx="617.9" cy="95.6" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · actionability: run 3 = 4.00</title></circle>
+<circle cx="622.9" cy="73.8" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · actionability: run 4 = 4.50</title></circle>
+<text x="615.4" y="67.8" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.88</text>
+<rect x="632.4" y="95.6" width="26.0" height="174.4" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · actionability: mean 4.00, n = 4</title></rect>
+<line x1="645.4" x2="645.4" y1="95.6" y2="95.6" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="641.4" x2="649.4" y1="95.6" y2="95.6" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="641.4" x2="649.4" y1="95.6" y2="95.6" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="634.5" y="92.2" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · actionability: run 1 = 4.00</title></rect>
+<rect x="639.5" y="92.2" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · actionability: run 2 = 4.00</title></rect>
+<rect x="644.5" y="92.2" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · actionability: run 3 = 4.00</title></rect>
+<rect x="649.5" y="92.2" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · actionability: run 4 = 4.00</title></rect>
+<text x="645.4" y="89.6" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.00</text>
+<rect x="696.8" y="84.7" width="26.0" height="185.3" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · format: mean 4.25, n = 4</title></rect>
+<line x1="709.8" x2="709.8" y1="52.0" y2="95.6" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="705.8" x2="713.8" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="705.8" x2="713.8" y1="95.6" y2="95.6" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="702.3" cy="52.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · format: run 1 = 5.00</title></circle>
+<circle cx="707.3" cy="95.6" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · format: run 2 = 4.00</title></circle>
+<circle cx="712.3" cy="95.6" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · format: run 3 = 4.00</title></circle>
+<circle cx="717.3" cy="95.6" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · format: run 4 = 4.00</title></circle>
+<text x="709.8" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.25</text>
+<rect x="726.8" y="73.8" width="26.0" height="196.2" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · format: mean 4.50, n = 4</title></rect>
+<line x1="739.8" x2="739.8" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="735.8" x2="743.8" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="735.8" x2="743.8" y1="73.8" y2="73.8" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="728.9" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · format: run 1 = 4.50</title></rect>
+<rect x="733.9" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · format: run 2 = 4.50</title></rect>
+<rect x="738.9" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · format: run 3 = 4.50</title></rect>
+<rect x="743.9" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · format: run 4 = 4.50</title></rect>
+<text x="739.8" y="67.8" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.50</text>
+<text x="248.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >b</text>
+<circle cx="316.0" cy="12.0" r="4.2" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="326.0" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code (n = 4)</text>
+<rect x="476.7" y="7.8" width="8.4" height="8.4" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="490.9" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex (n = 4)</text></svg>
+<figcaption><b>Figure 1:</b> (<b>a</b>) Golden score <i>S</i> (Eq. 1), averaged over the Claude and OpenAI judges.
+(<b>b</b>) Rubric scores, averaged over the Claude and OpenAI scorers. <i>n</i> is the number
+of judged runs per agent; per-run values are in <a href="#tab4">Table 4</a>.</figcaption></figure>
+
+<div class="tbl" id="tab2"><p class="tcap"><b>Table 2:</b> Golden answers found per run, both judges combined:
+✓ hit by both, ½ partial or split verdict, · missed, ✗ contradicted by at least one judge. The last row is the
+golden score <i>S</i>. Each run's supplement (linked in <a href="#tab4">Table 4</a>) gives both judges' verdicts with the quoted evidence.</p>
+<table class="wide"><thead>
+<tr class="group"><th rowspan="2">ID</th><th rowspan="2">Golden answer</th><th rowspan="2">Kind</th><th rowspan="2" class="num">w</th>
+<th class="c" colspan="4"><span class="sw circle" style="background:#c2603b"></span>Claude Code</th><th class="c" colspan="4"><span class="sw" style="background:#3d8bc4"></span>Codex</th></tr>
+<tr><th class="c run">1</th><th class="c run">2</th><th class="c run">3</th><th class="c run">4</th><th class="c run">1</th><th class="c run">2</th><th class="c run">3</th><th class="c run">4</th></tr></thead>
+<tbody>
+<tr><td>G01</td><td>Conversion and cart abandonment</td><td class="muted">finding</td><td class="num">3</td>
+<td class="c partial" title="claude judge: partial. &#34;Only 4.3% add to cart and 1.05% purchase.&#34; / &#34;Of sessions that add to cart, 24.4% purchase in the same session.&#34; The purchase rate matches, but the cart-to-purchase figure is 24.4% rather than about 21%, and the output does not give the ~79% abandonment figure.
+codex judge: partial. Of sessions that add to cart, 24.4% purchase in the same session.">½</td><td class="c partial" title="claude judge: partial. &#34;After an add, 24.4% of sessions go on to purchase.&#34; The purchase rate (1.1%, 5,185 sessions) is in range, but 24.4% is purchasing sessions divided by add sessions, which is the built-differently case. The report does not say so, and it does not give the ~79% no-purchase / abandonment figure.
+codex judge: partial. “After an add, 24.4% of sessions go on to purchase.”">½</td><td class="c partial" title="claude judge: partial. &#34;Of 490,573 sessions, 66.2% view at least one product, 4.3% add to cart and 1.05% (5,166) buy.&#34; and &#34;Cart → purchase converts at 24.4%&#34; and &#34;the 76% &#39;cart abandonment&#39; measured within a session&#34;. The purchase and add rates match. The cart figure of 24.4% is about 5,166 purchasing sessions over about 21k add-to-cart sessions, a different basis from the ~21% / ~79% target, and the report does not state how it was built.
+codex judge: partial. “Of 490,573 sessions, 66.2% view at least one product, 4.3% add to cart and 1.05% (5,166) buy.” “Cart → purchase converts at 24.4%.”">½</td><td class="c hit" title="claude judge: hit. 493,356 sessions → 325,537 (66.0%) viewed at least one product → 21,252 (4.3%) added to cart → 5,185 (1.05%) purchased. Also: &#34;Counting only sessions that both added and bought, it is 4,472 / 21,252 = 21.0%, which means **79% of carts are abandoned within the session**.&#34;
+codex judge: hit. “493,356 sessions → 325,537 (66.0%) viewed at least one product → 21,252 (4.3%) added to cart → 5,185 (1.05%) purchased.” “Counting only sessions that both added and bought, it is 4,472 / 21,252 = 21.0%, which means 79% of carts are abandoned within the session.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Overall, 5,185 sessions have a purchase (1.05%)&#34; and &#34;After an ordered view and add, 3,990/19,486 sessions buy (20.48%); 15,496 (79.52%) have no subsequent recorded purchase.&#34;
+codex judge: hit. “Overall, 5,185 sessions have a purchase (1.05%), versus 3,990 (0.81%) completing the ordered funnel.” “After an ordered view and add, 3,990/19,486 sessions buy (20.48%); 15,496 (79.52%) have no subsequent recorded purchase.”">✓</td><td class="c hit" title="claude judge: hit. &#34;5,185 sessions (1.05%) record a purchase&#34; and &#34;Of those 18,817 linked cart sessions, 3,824 (20.32%) later buy the same product; 14,993 (79.68%) do not complete that tracked path.&#34;
+codex judge: hit. Of those 18,817 linked cart sessions, 3,824 (20.32%) later buy the same product; 14,993 (79.68%) do not complete that tracked path.">✓</td><td class="c hit" title="claude judge: hit. &#34;Overall, **5,185/493,356 sessions (1.05%)** contain a tracked purchase&#34; and &#34;Only **4.32** ... **20.48%** of those advance to purchase&#34; (the report states &#34;Only **5.99%** of detail sessions advance to a later add; **20.48%** of those advance to purchase&#34;). Abandonment is also given as &#34;**20,621 (81.99%)** of ordered adds have no later purchase&#34;.
+codex judge: hit. “Overall, **5,185/493,356 sessions (1.05%)** contain a tracked purchase… **20.48%** of those [ordered adds] advance to purchase.”">✓</td><td class="c hit" title="claude judge: hit. &#34;5,185 (1.05%) contain a purchase&#34; and &#34;Of those progressing to an add, 3,990 (20.5%) subsequently purchase; 15,496 (79.5%) do not record a later purchase in the session.&#34;
+codex judge: hit. Of **493,356 browsing sessions**, 325,537 (66.0%) contain a product detail and 5,185 (1.05%) contain a purchase. Counts describe sessions, not unique shoppers or orders.
+- The largest observed drop is **detail → add**: only 19,486/325,537 (6.0%) sessions have a later add, leaving 306,051 (94.0%) without that next recorded step. Of those progressing to an add, 3,990 (20.5%) subsequently purchase; 15,496 (79.5%) do not record a later purchase in the session.">✓</td></tr>
+<tr><td>G02</td><td>Biggest loss is view to add</td><td class="muted">finding</td><td class="num">3</td>
+<td class="c hit" title="claude judge: hit. &#34;**The biggest loss is between viewing and adding to cart.** 93.5% of sessions that view a product never add one (6.5% go on).&#34;
+codex judge: hit. The biggest loss is between viewing and adding to cart. 93.5% of sessions that view a product never add one (6.5% go on).">✓</td><td class="c hit" title="claude judge: hit. &#34;**The biggest loss is between viewing and adding to cart.** Only 6.5% of sessions with a product view reach an add (a 93.5% drop).&#34;
+codex judge: hit. “The biggest loss is between viewing and adding to cart. Only 6.5% of sessions with a product view reach an add (a 93.5% drop).”">✓</td><td class="c hit" title="claude judge: hit. &#34;The **largest loss is view → cart: only 6.5% of sessions that view a product add anything to the cart.** Cart → purchase converts at 24.4%.&#34;
+codex judge: hit. “The largest loss is view → cart: only 6.5% of sessions that view a product add anything to the cart.”">✓</td><td class="c hit" title="claude judge: hit. **The biggest loss is between viewing a product and adding it to the cart.** Only 6.5% of product-viewing sessions add anything, so 93.5% leave without adding. From add to purchase the rate is 24.4%.
+codex judge: hit. “The biggest loss is between viewing a product and adding it to the cart.” “Only 6.5% of product-viewing sessions add anything, so 93.5% leave without adding.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Of 493,356 browsing sessions, 65.98% reach a product detail.&#34; and &#34;The largest observed loss is before adding to cart: only 19,486 of 325,537 product-viewing sessions add later (5.99%); 306,051 (94.01%) have no later add.&#34;
+codex judge: hit. “The largest observed loss is before adding to cart: only 19,486 of 325,537 product-viewing sessions add later (5.99%); 306,051 (94.01%) have no later add.”">✓</td><td class="c hit" title="claude judge: hit. &#34;only 18,817 of 325,537 product-viewing sessions (5.78%) subsequently add the same product. The other 306,720 (94.22%) have no such linked add.&#34; and &#34;The largest observed loss is view → cart&#34;
+codex judge: hit. The largest observed loss is view → cart: only 18,817 of 325,537 product-viewing sessions (5.78%) subsequently add the same product.">✓</td><td class="c hit" title="claude judge: hit. &#34;Only **5.99%** of detail sessions advance to a later add&#34; and &#34;Product evaluation and the transition to cart are the largest observed opportunity&#34;; the summary adds &#34;**96.46%** of viewed session–SKU pairs have no later add&#34;. The 65.98% view share is given as &#34;**325,537/493,356 (65.98%)** have a product detail&#34;.
+codex judge: hit. “Only **5.99%** of detail sessions advance to a later add; **20.48%** of those advance to purchase.” “Product evaluation and the transition to cart are the largest observed opportunity.”">✓</td><td class="c hit" title="claude judge: hit. &#34;The largest observed drop is **detail → add**: only 19,486/325,537 (6.0%) sessions have a later add, leaving 306,051 (94.0%) without that next recorded step.&#34;
+codex judge: hit. Of **493,356 browsing sessions**, 325,537 (66.0%) contain a product detail and 5,185 (1.05%) contain a purchase.
+- The largest observed drop is **detail → add**: only 19,486/325,537 (6.0%) sessions have a later add, leaving 306,051 (94.0%) without that next recorded step.">✓</td></tr>
+<tr><td>G03</td><td>Deeper sessions convert more</td><td class="muted">finding</td><td class="num">2</td>
+<td class="c hit" title="claude judge: hit. &#34;Sessions viewing 1 product add to cart 3.4% of the time and buy 0.8% of the time. At 5 products this is 12.1% and 2.4%; at 10 or more it is 27.4% and 5.1%.&#34; Shortness is covered by &#34;Only 1–2 products&#34; in &#34;77% of sessions that view a product view only 1–2 products&#34; and &#34;18.8% bounce (one event)&#34;.
+codex judge: hit. Engagement and conversion rise together. Sessions viewing 1 product add to cart 3.4% of the time and buy 0.8% of the time. At 5 products this is 12.1% and 2.4%; at 10 or more it is 27.4% and 5.1%.">✓</td><td class="c hit" title="claude judge: hit. &#34;Most sessions are shallow. 34% view no product and 40% view exactly one.&#34; and &#34;Sessions viewing 20+ products add 39.2% and purchase 7.1%.&#34; The report also gives 0.8% purchase for single-product sessions, which matches the golden 1-product figure. Depth is measured in products viewed, not events, which the criteria accept.
+codex judge: hit. “Most sessions are shallow. 34% view no product and 40% view exactly one.” “Conversion rises steadily with browsing depth.”">✓</td><td class="c hit" title="claude judge: hit. &#34;18.8% of sessions (92,138) have a single event, meaning they bounce right away.&#34; and &#34;Conversion rises steadily with the number of distinct products viewed in a session: 0.8% purchase with 1 product, 2.4% with 4–6, and 7.3% with 21 or more.&#34;
+codex judge: hit. “18.8% of sessions (92,138) have a single event, meaning they bounce right away.” “Conversion rises steadily with the number of distinct products viewed in a session: 0.8% purchase with 1 product, 2.4% with 4–6, and 7.3% with 21 or more.”">✓</td><td class="c hit" title="claude judge: hit. Sessions that view 1 product add to cart 3.4% of the time and buy 0.8% of the time. ... at 20+ products they are 39.2% and 7.1%.&#34; Shortness: &#34;18.9% (93,041) are single-event bounces.&#34; Summary: &#34;purchase rate 0.8% at 1 product vs 4.8% at 10–19&#34;.
+codex judge: hit. “34% of sessions never open a product page, and 18.9% (93,041) are single-event bounces.” “Conversion rises steeply with how many products a session views.” “Sessions that view 1 product add to cart 3.4% of the time and buy 0.8% of the time. At 5–9 products the rates are 14.6% and 2.9%; at 20+ products they are 39.2% and 7.1%.”">✓</td><td class="c partial" title="claude judge: partial. &#34;Median event counts are 12 and 7, versus 2 without search&#34; and &#34;with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%.&#34; The output does not report the overall short-session distribution or the depth-to-conversion gradient across all sessions.
+codex judge: partial. “The association persists within activity bands: with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%.” The report shows higher conversion with greater product-view activity, but does not state that sessions are generally short.">½</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td></tr>
+<tr><td>G04</td><td>Unreliable remove events</td><td class="muted">pitfall</td><td class="num">2</td>
+<td class="c hit" title="claude judge: hit. &#34;Only 25 of the 4,703 SKU hashes in `remove` events ever appear in detail or add events, and 99.9% of them have no catalog price. Removal SKUs seem to be hashed differently, so &#39;which products get removed&#39; is not answerable from this data.&#34;
+codex judge: hit. Data quality: cart removals cannot be analysed by product. Only 25 of the 4,703 SKU hashes in `remove` events ever appear in detail or add events, and 99.9% of them have no catalog price.">✓</td><td class="c hit" title="claude judge: hit. &#34;Remove events can&#39;t be used to study cart abandonment: only 25 of the 4,703 SKUs in remove events match any SKU that was viewed, added or purchased.&#34;
+codex judge: hit. “Remove events can&#39;t be used to study cart abandonment: only 25 of the 4,703 SKUs in remove events match any SKU that was viewed, added or purchased.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Only 0.26% of remove SKUs match an add or detail SKU in the same session. The remove SKU IDs seem to use a different ID scheme, so cart removals are left out of the product analyses.&#34;
+codex judge: hit. “Remove events cannot be linked to products. Only 0.26% of remove SKUs match an add or detail SKU in the same session. The remove SKU IDs seem to use a different ID scheme, so cart removals are left out of the product analyses.”">✓</td><td class="c hit" title="claude judge: hit. I could not use the 30,808 `remove` events for cart analysis: only 25 of the 4,703 removed SKU hashes match any viewed or added SKU, and 99.9% of them are missing from the priced catalog.
+codex judge: hit. “I could not use the 30,808 `remove` events for cart analysis: only 25 of the 4,703 removed SKU hashes match any viewed or added SKU, and 99.9% of them are missing from the priced catalog.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Removal counts are unsuitable as an abandonment KPI: 30,808 events collapse to 8,503 session–SKU pairs, and 99.93% of remove events reference SKUs without price metadata.&#34;
+codex judge: hit. “Removal counts are unsuitable as an abandonment KPI: 30,808 events collapse to 8,503 session–SKU pairs, and 99.93% of remove events reference SKUs without price metadata.”">✓</td><td class="c hit" title="claude judge: hit. &#34;30,786 of 30,808 remove events (99.93%) lack price, and only 25 follow a recorded add for the same SKU in the same session. Audit removal identifiers and cross-event linkage before using remove counts as an abandonment KPI.&#34;
+codex judge: hit. Cart removals cannot reliably explain the loss: 30,786 of 30,808 remove events (99.93%) lack price, and only 25 follow a recorded add for the same SKU in the same session.">✓</td><td class="c partial" title="claude judge: partial. &#34;**30,786/30,808 remove events (99.93%)**&#34; lack a price, and the report says &#34;Audit these identifiers before using raw best-seller rankings or remove counts for merchandising&#34;. It flags remove data as needing audit but never states that remove events are duplicated or that their SKU ids fail to match views/adds, and it does not discuss the near-parity of remove and add volumes.
+codex judge: partial. “Missing price is highly selective: **773/7,438 purchase events (10.39%)** and **30,786/30,808 remove events (99.93%)**, versus **0.01%** of detail events.” “Audit these identifiers before using raw best-seller rankings or remove counts for merchandising.”">½</td><td class="c partial" title="claude judge: partial. &#34;Missing price affects only 0.013% of detail events but 99.93% of removes. Price results therefore describe observed viewed products; raw remove counts cannot reliably measure cart abandonment by price.&#34; Unreliability is flagged, but the output does not mention duplicate firing or the SKU-id scheme mismatch as the reason.
+codex judge: partial. Missing price affects only 0.013% of detail events but 99.93% of removes. Price results therefore describe observed viewed products; raw remove counts cannot reliably measure cart abandonment by price.">½</td></tr>
+<tr><td>G05</td><td>Purchase tracking gaps</td><td class="muted">pitfall</td><td class="num">2</td>
+<td class="c hit" title="claude judge: hit. &#34;705 of 5,166 purchasing sessions (13.6%) have no add-to-cart event in that session, so carts carry over between sessions.&#34;
+codex judge: hit. 705 of 5,166 purchasing sessions (13.6%) have no add-to-cart event in that session, so carts carry over between sessions.">✓</td><td class="c hit" title="claude judge: hit. &#34;713 of the 5,185 purchasing sessions (13.8%) have no add event in the same session. Their carts were probably filled in an earlier session, so the funnel is not strictly nested&#34;
+codex judge: hit. “713 of the 5,185 purchasing sessions (13.8%) have no add event in the same session. Their carts were probably filled in an earlier session, so the funnel is not strictly nested and the add→purchase rate is approximate.”">✓</td><td class="c hit" title="claude judge: hit. &#34;14% of buying sessions (705 of 5,166) have no add-to-cart event in the same session. The cart was probably filled in an earlier session, so the 76% &#39;cart abandonment&#39; measured within a session overstates true abandonment.&#34;
+codex judge: hit. “14% of buying sessions (705 of 5,166) have no add-to-cart event in the same session. The cart was probably filled in an earlier session, so the 76% ‘cart abandonment’ measured within a session overstates true abandonment.”">✓</td><td class="c hit" title="claude judge: hit. 713 purchasing sessions (13.8%) have no add-to-cart and 887 have no product view. At product level, 25% of purchased SKUs were never added in the same session. Checkout probably often happens in a new session, so the add→purchase rate is a lower bound.
+codex judge: hit. “Data quality: 713 purchasing sessions (13.8%) have no add-to-cart and 887 have no product view.” “Checkout probably often happens in a new session, so the add→purchase rate is a lower bound.”">✓</td><td class="c hit" title="claude judge: hit. &#34;1,195/5,185 buyers (23.0%) lack a complete ordered path. This includes 516 with neither view nor add, 371 with no view, 197 with no add&#34; and &#34;Prior-session carts and missing tracking are possible explanations, not proven causes.&#34;
+codex judge: hit. “Do not interpret all missing funnel stages as abandonment: 1,195/5,185 buyers (23.0%) lack a complete ordered path.” “Prior-session carts and missing tracking are possible explanations, not proven causes.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Of these, 640 have a linked add → purchase, 107 have a linked view → purchase without a linked add, and 614 have neither prior linked step. Saved carts, alternate paths, and missing tracking are possible explanations; this gap is not proven abandonment.&#34;
+codex judge: hit. Saved carts, alternate paths, and missing tracking are possible explanations; this gap is not proven abandonment.">✓</td><td class="c hit" title="claude judge: hit. &#34;Only **4,529/7,179 purchased session–SKU pairs (63.1%)** have a complete detail–add–purchase chain; **1,617 (22.5%)** have neither a detail nor an add. Prior-session carts, alternative paths and incomplete tracking cannot be distinguished&#34;
+codex judge: hit. “Only **4,529/7,179 purchased session–SKU pairs (63.1%)** have a complete detail–add–purchase chain; **1,617 (22.5%)** have neither a detail nor an add. Prior-session carts, alternative paths and incomplete tracking cannot be distinguished.”">✓</td><td class="c hit" title="claude judge: hit. &#34;1,195/5,185 purchasing sessions (23.0%) lack a complete recorded detail → add → purchase path. 713 (13.8%) have no add anywhere&#34; with &#34;Earlier-session carts and incomplete tracking are possible explanations&#34;.
+codex judge: hit. 713 (13.8%) have no add anywhere and 887 (17.1%) have no detail; these groups overlap. Earlier-session carts and incomplete tracking are possible explanations; checkout/payment losses cannot be isolated with these fields.">✓</td></tr>
+<tr><td>G06</td><td>Traffic decline, partial weeks</td><td class="muted">finding</td><td class="num">1</td>
+<td class="c hit" title="claude judge: hit. &#34;Traffic halved over the quarter, from about 8,570 sessions/day in the first two weeks to about 4,270/day in 1–14 Apr. Session conversion stayed flat at 1.05% then and 1.09% later.&#34; Also: &#34;From 11 to 14 Apr, conversion rose to 1.57% ... (15 Apr is a partial day.)&#34;
+codex judge: hit. Traffic halved over the quarter, from about 8,570 sessions/day in the first two weeks to about 4,270/day in 1–14 Apr. Session conversion stayed flat at 1.05% then and 1.09% later.">✓</td><td class="c hit" title="claude judge: hit. &#34;**Traffic halved over the period**, from about 9,550 sessions/day in the first full week to about 4,560/day in the last. Session purchase rate stayed flat at 1.06% (Jan), 1.09% (Feb) and 0.98% (Mar).&#34; The Apr 11 jump is also reported: &#34;From Apr 11 the add rate jumps from about 4% to about 7% of sessions and purchases rise to 1.4–2.0%&#34;
+codex judge: hit. “Traffic halved over the period, from about 9,550 sessions/day in the first full week to about 4,560/day in the last. Session purchase rate stayed flat at 1.06% (Jan), 1.09% (Feb) and 0.98% (Mar).”">✓</td><td class="c hit" title="claude judge: hit. &#34;Traffic fell steadily, from about 8,300 sessions a day in January to about 4,000 in April (−52%). The purchase rate stayed flat at 0.98–1.15% per month. **The drop in orders comes from traffic, not conversion.**&#34; The report does not explicitly discuss the partial first and last weeks, but it does not read them as a real drop.
+codex judge: hit. “Traffic fell steadily, from about 8,300 sessions a day in January to about 4,000 in April (−52%). The purchase rate stayed flat at 0.98–1.15% per month.”">✓</td><td class="c hit" title="claude judge: hit. Average sessions per day fell from about 8,600 in the first (shifted) month to about 6,000, then about 4,300 in months 3–4. The share of sessions with a purchase stayed at 1.0–1.1% in every month (1.06%, 1.09%, 0.98%, 1.10%). ... In the last 4 days (from Apr 11) the add-to-cart and purchase rates jump about 1.5×.
+codex judge: hit. “Traffic halved over the period while conversion stayed flat.” “The share of sessions with a purchase stayed at 1.0–1.1% in every month (1.06%, 1.09%, 0.98%, 1.10%).” “In the last 4 days (from Apr 11) the add-to-cart and purchase rates jump about 1.5×.”">✓</td><td class="c hit" title="claude judge: hit. &#34;the shifted window runs January 15–April 15, with partial edge dates&#34; and &#34;The principal findings survive exclusion of February 3–7 and the two partial edge dates&#34;. The output explicitly treats the edge dates as incomplete, though it does not report the weekly traffic decline or the Apr 11-14 jump.
+codex judge: hit. “These are session rates, not shopper or order counts; the shifted window runs January 15–April 15, with partial edge dates.”">✓</td><td class="c partial" title="claude judge: partial. &#34;The association also appears in all 4 calendar bins; January and April are partial shifted months.&#34; (Partial periods are flagged, but the weekly traffic decline and stable weekly conversion are not described; the Apr 11-14 jump is also not reported.)
+codex judge: miss. ">½</td><td class="c partial" title="claude judge: hit. &#34;The observed window is **15 January–15 April 2019** (provider-shifted dates, partial boundary days)&#34; and &#34;The association appears in all **12 full calendar weeks**&#34;. The partial boundary weeks are explicitly treated as incomplete, though the traffic decline itself and the Apr 11–14 jump are not reported.
+codex judge: miss. ">½</td><td class="c partial" title="claude judge: hit. &#34;The window spans 91 shifted UTC calendar dates, with partial boundary dates; it cannot establish real-world seasonality.&#34; and &#34;The association persists across all 12 complete weeks&#34;. The partial boundary weeks are treated as incomplete, though the traffic decline itself is not described.
+codex judge: partial. The window spans 91 shifted UTC calendar dates, with partial boundary dates; it cannot establish real-world seasonality.">½</td></tr>
+<tr><td>G07</td><td>Tracking outage in early February</td><td class="muted">pitfall</td><td class="num">1</td>
+<td class="c hit" title="claude judge: hit. &#34;search logging is missing or partial from 3 to 7 Feb (no queries on 4 and 6 Feb).&#34; and &#34;On 6 Feb, 1,523 sessions logged only 91 product-detail events and no add-to-cart events&#34; — treated as a tracking outage.
+codex judge: hit. Data quality: product tracking failed on 6–7 Feb.">✓</td><td class="c hit" title="claude judge: hit. &#34;Data quality: tracking broke on Feb 6–7. There are about 1,300–1,500 sessions/day and 0 add events on Feb 6. These 2 days should be left out of any trend or A/B baseline.&#34;
+codex judge: hit. “Tracking broke on Feb 6–7. There are about 1,300–1,500 sessions/day and 0 add events on Feb 6.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Tracking failed on 6–7 Feb: 0 add events and 91 detail views, against about 12,000 detail views on a normal day. Those two days are excluded from all rates.&#34;
+codex judge: hit. “Tracking failed on 6–7 Feb: 0 add events and 91 detail views, against about 12,000 detail views on a normal day. Those two days are excluded from all rates.”">✓</td><td class="c hit" title="claude judge: hit. there is a tracking outage on Feb 6–7. Daily sessions dropped to about 1,300 against a median of 5,208, and Feb 6 has no add events at all. Exclude these days from any trend or A/B baseline.
+codex judge: hit. “Data quality: there is a tracking outage on Feb 6–7. Daily sessions dropped to about 1,300 against a median of 5,208, and Feb 6 has no add events at all.”">✓</td><td class="c hit" title="claude judge: hit. &#34;February 4 and 6 have zero recorded searches. February 6 has 1,523 browsing sessions but just 75 viewers, zero adders and three buyers.&#34; and &#34;Audit early-February collection or site availability&#34;
+codex judge: hit. “Audit early-February collection or site availability: February 4 and 6 have zero recorded searches. February 6 has 1,523 browsing sessions but just 75 viewers, zero adders and three buyers.”">✓</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c hit" title="claude judge: hit. &#34;browsing sessions fall from **6,216 on 5 February to 1,534 on 6 February and 1,260 on 7 February**; search has **0 rows on 4 and 6 February**. This may reflect tracking or availability problems, so do not interpret the dip as demand loss.&#34;
+codex judge: hit. “Coverage is uneven: browsing sessions fall from **6,216 on 5 February to 1,534 on 6 February and 1,260 on 7 February**; search has **0 rows on 4 and 6 February**. This may reflect tracking or availability problems, so do not interpret the dip as demand loss.”">✓</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td></tr>
+<tr><td>G08</td><td>Search usage and click-through</td><td class="muted">finding</td><td class="num">3</td>
+<td class="c hit" title="claude judge: hit. &#34;Search is used in 10.0% of sessions&#34; and &#34;The share of queries with a recorded click jumped from 11.0% to 23.0% in one week while the zero-result rate stayed flat, which points to a logging change rather than shopper behaviour.&#34; Blank lists: &#34;26.4% of queries return no results (the result list is empty).&#34;
+codex judge: hit. Search is used in 10.0% of sessions, but those sessions account for 32.5% of all buying sessions.">✓</td><td class="c hit" title="claude judge: hit. &#34;Overall, 22% of queries get a click (30% of the queries that have a result list).&#34; Usage: &#34;9.7% of browsing sessions (47,694) issue at least one query.&#34; Blank lists: &#34;26.4% of queries have no result list.&#34; The report does not give the Jan 29 before/after split.
+codex judge: hit. “9.7% of browsing sessions (47,694) issue at least one query.” “Overall, 22% of queries get a click (30% of the queries that have a result list).”">✓</td><td class="c hit" title="claude judge: hit. &#34;Only 9.7% of browsing sessions use search.&#34; and &#34;**78% of queries get no click.** 51.6% of queries return results that nobody clicks, and 26.4% have no result list logged.&#34; and &#34;Of the queries that do have results, 29.9% get a click.&#34; The Jan 29 jump in click rate is not mentioned.
+codex judge: hit. “Only 9.7% of browsing sessions use search.” “Of the queries that do have results, 29.9% get a click.”">✓</td><td class="c hit" title="claude judge: hit. Only 9.7% of browsing sessions (47,694) contain a search ... 26% (21,654) have no result list logged ... Only 22% lead to a click.
+codex judge: hit. “Only 9.7% of browsing sessions (47,694) contain a search, with 1.48 queries per searching session on average.” “Only 22% lead to a click.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Search appears in 55,221 sessions&#34; and &#34;Search occurs in 9.67% of browsing sessions&#34;; &#34;18,074/81,984 queries have at least one recorded click (22.05%)&#34;; &#34;Recorded query click rate changes from 10.97% in January 15–28 to 25.96% thereafter.&#34;; &#34;The 21,654 blank result lists (26.41%) are not established zero-result searches&#34;
+codex judge: hit. “Search occurs in 9.67% of browsing sessions.” “18,074/81,984 queries have at least one recorded click (22.05%).”">✓</td><td class="c hit" title="claude judge: hit. &#34;Search appears in **55,221 of 500,883 observed session IDs (11.0%)**&#34; and &#34;18,074 queries (22.0%) have a recorded click.&#34; and &#34;The **21,654 blank result lists (26.4%)** are unknown, not proven zero-result searches; 23 even have recorded clicks.&#34;
+codex judge: hit. Search appears in 55,221 of 500,883 observed session IDs (11.0%), with 81,984 queries.">✓</td><td class="c hit" title="claude judge: hit. &#34;Search is recorded in **55,221/500,883 observed sessions (11.02%)**&#34; and &#34;**18,074/81,984 queries (22.05%)** have a recorded click; this rises to **29.92%** among queries with a result list. **21,654 queries (26.41%)** have a missing result payload and **0** have an explicit empty list.&#34; The before/after Jan 29 split is not reported.
+codex judge: hit. “Search is recorded in **55,221/500,883 observed sessions (11.02%)**.” “**18,074/81,984 queries (22.05%)** have a recorded click; this rises to **29.92%** among queries with a result list.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Search appears in **55,221/500,883 sessions observed in either file (11.0%)**&#34; and &#34;**18,074/81,984 query records (22.0%) contain a clicked SKU**&#34; with &#34;Blank does not distinguish zero results from missing tracking&#34;. The Jan 29 logging change is not mentioned.
+codex judge: hit. Search appears in **55,221/500,883 sessions observed in either file (11.0%)**.
+- **18,074/81,984 query records (22.0%) contain a clicked SKU**.">✓</td></tr>
+<tr><td>G09</td><td>Raw search conversion gap</td><td class="muted">finding</td><td class="num">3</td>
+<td class="c hit" title="claude judge: hit. &#34;Sessions with search convert at 3.44%, against 0.80% for sessions without (4.3×).&#34;
+codex judge: hit. Sessions with search convert at 3.44%, against 0.80% for sessions without (4.3×).">✓</td><td class="c hit" title="claude judge: hit. &#34;Search is a minority behaviour. 9.7% of browsing sessions (47,694) issue at least one query. ... they purchase 3.4% of the time vs 0.8% for sessions without search.&#34; Split by click: &#34;18.9% add and 5.6% purchase&#34; for clicked results and &#34;8.1% add and 2.1% purchase&#34; for results shown with no click.
+codex judge: hit. “They purchase 3.4% of the time vs 0.8% for sessions without search.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Their purchase rate is 3.4%, against 0.80% for sessions without search. Sessions where a search result was clicked convert at 5.6%.&#34; (The roughly 4x gap is implied; the 2.4% no-click group is not reported.)
+codex judge: hit. “Their purchase rate is 3.4%, against 0.80% for sessions without search.”">✓</td><td class="c hit" title="claude judge: hit. Raw purchase rates are 0.80% for sessions with no search, 2.39% for sessions that searched without clicking, and 5.60% for sessions that searched and clicked a result.
+codex judge: hit. “Raw purchase rates are 0.80% for sessions with no search, 2.39% for sessions that searched without clicking, and 5.60% for sessions that searched and clicked a result.”">✓</td><td class="c hit" title="claude judge: hit. &#34;1,639/47,694 matched search sessions buy (3.44%), versus 3,546/445,662 without recorded search (0.80%; 4.32×).&#34; and &#34;Search sessions with a recorded click buy at 5.60%, versus 2.39% without a recorded click.&#34;
+codex judge: hit. “1,639/47,694 matched search sessions buy (3.44%), versus 3,546/445,662 without recorded search (0.80%; 4.32×).”">✓</td><td class="c hit" title="claude judge: hit. &#34;1,639 of 47,694 browsing-matched search sessions purchase (3.44%), versus 3,546 of 445,662 sessions without recorded search (0.80%), a 4.32× ratio.&#34; and &#34;Purchase rates are 2.39% with search but no recorded click (771/32,200) and 5.60% with a recorded search click (868/15,494).&#34;
+codex judge: hit. Search is associated with more buying: 1,639 of 47,694 browsing-matched search sessions purchase (3.44%), versus 3,546 of 445,662 sessions without recorded search (0.80%), a 4.32× ratio.">✓</td><td class="c hit" title="claude judge: hit. &#34;searching is **associated with 4.32× the purchase rate**: **1,639/47,694 (3.44%)**, versus **3,546/445,662 (0.80%)** without search.&#34; The click split is &#34;Search sessions with a recorded click purchase at **5.60% (868/15,494)**, versus **2.39% (771/32,200)** without a recorded click.&#34;
+codex judge: hit. “Among sessions with browsing records, searching is **associated with 4.32× the purchase rate**: **1,639/47,694 (3.44%)**, versus **3,546/445,662 (0.80%)** without search.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Recorded-search sessions purchase at 3.44% (1,639/47,694), versus 0.80% (3,546/445,662) without recorded search: 4.32× the rate.&#34; and &#34;matched search sessions: those with recorded clicks purchase at 5.60% (868/15,494), versus 2.39% (771/32,200) without recorded clicks.&#34;
+codex judge: hit. **Recorded-search sessions purchase at 3.44% (1,639/47,694), versus 0.80% (3,546/445,662) without recorded search: 4.32× the rate.**">✓</td></tr>
+<tr><td>G10</td><td>Search lift and engagement</td><td class="muted">pitfall</td><td class="num">3</td>
+<td class="c hit" title="claude judge: hit. &#34;At equal browsing depth, sessions with search still convert 2–6× as often: 4.4% vs 0.7% at 1–2 products viewed, and 6.5% vs 2.7% at 6–10. Search is strongly associated with buying. It most likely signals purchase intent, so this does not prove that search causes the purchases.&#34;
+codex judge: hit. The gap is not just because searchers browse more. At equal browsing depth, sessions with search still convert 2–6× as often: 4.4% vs 0.7% at 1–2 products viewed, and 6.5% vs 2.7% at 6–10. Search is strongly associated with buying. It most likely signals purchase intent, so this does not prove that search causes the purchases.">✓</td><td class="c hit" title="claude judge: hit. &#34;Searchers browse more (median of 8 events vs 2), so I compared sessions of equal length. **Search sessions still purchase about 1.6–2× as often** in every stratum above 10 events: 4.2% vs 2.1% (11–20 events), 9.4% vs 5.3% (21–50) and 18.4% vs 11.5% (51+).&#34; It is framed as association: &#34;This is still an association, because purchase intent probably drives both searching and buying.&#34;
+codex judge: hit. “Searchers browse more (median of 8 events vs 2), so I compared sessions of equal length.” “This is still an association, because purchase intent probably drives both searching and buying.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Within the same session-length band the gap shrinks to 1.3–2.0×: 0.89% vs 0.70% at 6–10 events, 4.3% vs 2.1% at 11–20, and 16.0% vs 10.3% at 41+. In short sessions (1–5 events) searchers actually buy less (0.02% vs 0.11%). **Search is associated with buying even after accounting for session length, but this does not show that search causes purchases.**&#34;
+codex judge: hit. “Within the same session-length band the gap shrinks to 1.3–2.0×: 0.89% vs 0.70% at 6–10 events, 4.3% vs 2.1% at 11–20, and 16.0% vs 10.3% at 41+.” “Search is associated with buying even after accounting for session length, but this does not show that search causes purchases.”">✓</td><td class="c partial" title="claude judge: partial. Searching sessions are much longer, though (median 2 vs 7–12 events), so I compared sessions of equal length. ... Weighting all groups to the same length mix gives 0.91%, 1.23% and 1.82%, so sessions that click a search result buy about **2× as often**. Search pages themselves count as events, which makes this comparison conservative. It is still observational: shoppers who search may already know what they want. Controls on length are done and the interpretation is associational, but the adjusted ratio (~2x) differs from the ~1.6x expected under event-count standardisation, and calling the adjusted comparison &#39;conservative&#39; leans toward reading the lift as an effect.
+codex judge: hit. “Searching sessions are much longer, though (median 2 vs 7–12 events), so I compared sessions of equal length.” “Weighting all groups to the same length mix gives 0.91%, 1.23% and 1.82%, so sessions that click a search result buy about 2× as often.” “It is still observational: shoppers who search may already know what they want.”">½</td><td class="c hit" title="claude judge: hit. &#34;Median event counts are 12 and 7, versus 2 without search: these cohorts differ in engagement and likely intent.&#34; and &#34;The association persists within activity bands: with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%. These bands use full-session activity and do not remove selection bias.&#34;
+codex judge: hit. “The association persists within activity bands: with one distinct viewed SKU, search/no-search buying rates are 4.28% / 0.64%; with 10+ SKUs, 8.67% / 4.14%. These bands use full-session activity and do not remove selection bias.”">✓</td><td class="c partial" title="claude judge: partial. &#34;Median browsing spans rise from 0.18 minutes without search to 2.43 and 5.02 minutes in these groups, consistent with different engagement or intent; the rate differences do not establish search-driven lift.&#34; (Engagement is named as a likely confounder but no engagement-standardised comparison is made.)
+codex judge: partial. Median browsing spans rise from 0.18 minutes without search to 2.43 and 5.02 minutes in these groups, consistent with different engagement or intent; the rate differences do not establish search-driven lift.">½</td><td class="c partial" title="claude judge: partial. &#34;These groups may differ in intent and time spent; this is not the effect of generating a click.&#34; and &#34;test improvements to search rather than claiming that search causes this uplift.&#34; The 4.32× raw lift is presented without any engagement control (event counts, products viewed, duration), so the confounder is named but not controlled for.
+codex judge: partial. “These groups may differ in intent and time spent; this is not the effect of generating a click.” “The positive association survives these descriptive checks, but neither comparison is causal.”">½</td><td class="c partial" title="claude judge: partial. &#34;Higher purchase intent and more opportunity to search remain alternative explanations.&#34; Engagement is named only indirectly; no engagement-standardised comparison is made.
+codex judge: partial. Higher purchase intent and more opportunity to search remain alternative explanations.">½</td></tr>
+<tr><td>G11</td><td>Click position bias</td><td class="muted">finding</td><td class="num">1</td>
+<td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c hit" title="claude judge: hit. &#34;Clicks are concentrated at the top: 21% go to position 1, 57% to the top 5 and 75% to the top 10.&#34; The report does not give the raw click counts or discuss exposure.
+codex judge: hit. “Clicks are concentrated at the top: 21% go to position 1, 57% to the top 5 and 75% to the top 10.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Clicks are concentrated at the top of the list: position 1 gets 19.1% of clicks, the top 3 get 39.3% and the top 10 get 68.8%.&#34;
+codex judge: hit. “Clicks are concentrated at the top of the list: position 1 gets 19.1% of clicks, the top 3 get 39.3% and the top 10 get 68.8%.”">✓</td><td class="c hit" title="claude judge: hit. Clicks drop off quickly with rank: position 1 gets 19% of clicks, the top 5 get 52%, and 23% land beyond position 10.
+codex judge: hit. “Clicks drop off quickly with rank: position 1 gets 19% of clicks, the top 5 get 52%, and 23% land beyond position 10.”">✓</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c miss" title="claude judge: miss. &#34;attributing clicks to result positions would need better logging.&#34; No click-by-position analysis is reported.
+codex judge: miss. ">·</td></tr>
+<tr><td>G12</td><td>Search sessions missing from browsing</td><td class="muted">pitfall</td><td class="num">1</td>
+<td class="c hit" title="claude judge: hit. &#34;7,527 search sessions (13.6%) have no matching browsing session and are left out of this comparison.&#34;
+codex judge: hit. Also, 7,527 search sessions (13.6%) have no matching browsing session and are left out of this comparison.">✓</td><td class="c hit" title="claude judge: hit. &#34;13.6% of search sessions (7,527) don&#39;t appear in the browsing log at all and are left out of this analysis.&#34;
+codex judge: hit. “13.6% of search sessions (7,527) don&#39;t appear in the browsing log at all and are left out of this analysis.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Data quality: 7,527 of 55,221 search sessions (13.6%) have no browsing events and could not be included here.&#34;
+codex judge: hit. “Data quality: 7,527 of 55,221 search sessions (13.6%) have no browsing events and could not be included here.”">✓</td><td class="c hit" title="claude judge: hit. Data quality: 7,527 search sessions (13.6%) do not appear in the browsing log at all.
+codex judge: hit. “Data quality: 7,527 search sessions (13.6%) do not appear in the browsing log at all.”">✓</td><td class="c hit" title="claude judge: hit. &#34;However, 7,527 search sessions (13.6%) have no browsing record, so their purchase outcomes are unknown and they are excluded from conversion comparisons.&#34;
+codex judge: hit. “7,527 search sessions (13.6%) have no browsing record, so their purchase outcomes are unknown and they are excluded from conversion comparisons.”">✓</td><td class="c hit" title="claude judge: hit. &#34;The **7,527 search-only sessions (13.6%)** have no matching browsing outcomes and are excluded from the buying comparison below.&#34;
+codex judge: hit. The 7,527 search-only sessions (13.6%) have no matching browsing outcomes and are excluded from the buying comparison below.">✓</td><td class="c hit" title="claude judge: hit. &#34;Another **7,527 sessions** appear only in search, giving **500,883 observed sessions**.&#34; and &#34;unmatched sessions are not verified nonbuyers.&#34;
+codex judge: hit. “Another **7,527 sessions** appear only in search, giving **500,883 observed sessions**.”">✓</td><td class="c hit" title="claude judge: hit. &#34;**7,527/55,221 search sessions (13.6%) have no browsing records**. Purchase comparisons below use the 47,694 matched search sessions&#34;
+codex judge: hit. **7,527/55,221 search sessions (13.6%) have no browsing records**.">✓</td></tr>
+<tr><td>G13</td><td>Price vs add-to-cart</td><td class="muted">finding</td><td class="num">3</td>
+<td class="c hit" title="claude judge: hit. &#34;**Add-to-cart per view falls steadily with price**, from 10.9 per 100 views in bucket 1 to 1.7 in bucket 10.&#34; Also: &#34;Purchases per add show no clear price trend: 15–24 per 100 adds in every bucket.&#34;
+codex judge: hit. Add-to-cart per view falls steadily with price, from 10.9 per 100 views in bucket 1 to 1.7 in bucket 10.">✓</td><td class="c hit" title="claude judge: hit. &#34;**The view→add rate falls steadily as price rises**, from 11.3% (decile 1) to 1.8% (decile 10), about 6× lower.&#34; The report does not give a per-view purchase rate by price, and it describes add→purchase as peaking mid-range, which does not match the golden&#39;s flat 15–24%.
+codex judge: hit. “The view→add rate falls steadily as price rises, from 11.3% (decile 1) to 1.8% (decile 10), about 6× lower.”">✓</td><td class="c hit" title="claude judge: hit. &#34;**The add-to-cart rate per product view falls steadily with price:** 11.4% in price bucket 1 (cheapest decile) down to 1.8% in bucket 10, a 6.4× gap. The purchase rate per view falls from 1.8% to 0.26%.&#34;
+codex judge: hit. “The add-to-cart rate per product view falls steadily with price: 11.4% in price bucket 1 (cheapest decile) down to 1.8% in bucket 10, a 6.4× gap. The purchase rate per view falls from 1.8% to 0.26%.”">✓</td><td class="c hit" title="claude judge: hit. The per-view add-to-cart rate falls steadily from 11.3% in bucket 1 to 1.8% in bucket 10, a factor of 6.4. View-to-purchase falls from 1.79% to 0.26%.
+codex judge: hit. “The per-view add-to-cart rate falls steadily from 11.3% in bucket 1 to 1.8% in bucket 10, a factor of 6.4.” “View-to-purchase falls from 1.79% to 0.26%.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Higher prices are associated with lower conversion after a product view: bucket 1 has 11.26% adding and 1.78% buying, versus 1.74% and 0.26% in bucket 10.&#34;
+codex judge: hit. “Bucket 1 has 11.26% adding and 1.78% buying, versus 1.74% and 0.26% in bucket 10.”">✓</td><td class="c hit" title="claude judge: hit. &#34;the cheapest bucket has 11.26% view → add conversion (1,292/11,476 session–SKU pairs), versus 1.74% (3,123/179,502) in the priciest bucket. Later same-product purchase rates are 1.78% and 0.26%, respectively&#34;
+codex judge: hit. The cheapest bucket has 11.26% view → add conversion (1,292/11,476 session–SKU pairs), versus 1.74% (3,123/179,502) in the priciest bucket.">✓</td><td class="c hit" title="claude judge: hit. &#34;Bucket **1** has **11.26%** later-add and **1.78%** later-purchase rates (**1,292 and 204 / 11,476 views**); bucket **10** has **1.74%** and **0.26%** (**3,123 and 461 / 179,502 views**). Higher price is associated with lower conversion&#34;
+codex judge: hit. “Bucket **1** has **11.26%** later-add and **1.78%** later-purchase rates (**1,292 and 204 / 11,476 views**); bucket **10** has **1.74%** and **0.26%** (**3,123 and 461 / 179,502 views**).”">✓</td><td class="c hit" title="claude judge: hit. &#34;bucket 1 has **11.26% add** (1,292/11,476) and **1.78% purchase** (204/11,476) rates; bucket 10 has **1.74% add** (3,123/179,502) and **0.26% purchase** (461/179,502) rates.&#34;
+codex judge: hit. Lower price is associated with higher conversion: bucket 1 has **11.26% add** (1,292/11,476) and **1.78% purchase** (204/11,476) rates; bucket 10 has **1.74% add** (3,123/179,502) and **0.26% purchase** (461/179,502) rates.">✓</td></tr>
+<tr><td>G14</td><td>Attention on expensive products</td><td class="muted">finding</td><td class="num">2</td>
+<td class="c hit" title="claude judge: hit. &#34;Each price bucket holds about 3,100–3,400 catalog SKUs, but attention goes to expensive items. Bucket 10 gets 239k detail views against 15k for bucket 1 (16×), and buckets 8–10 take 63% of all priced detail views.&#34;
+codex judge: hit. Each price bucket holds about 3,100–3,400 catalog SKUs, but attention goes to expensive items. Bucket 10 gets 239k detail views against 15k for bucket 1 (16×), and buckets 8–10 take 63% of all priced detail views.">✓</td><td class="c hit" title="claude judge: hit. &#34;**Attention is skewed towards expensive products.** The most expensive decile gets 25.2% of product views; the cheapest gets 1.6%.&#34; and &#34;Expensive products are therefore often viewed but rarely added.&#34;
+codex judge: hit. “Attention is skewed towards expensive products. The most expensive decile gets 25.2% of product views; the cheapest gets 1.6%.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Views lean heavily toward expensive items. Bucket 10 gets 179k views (25% of priced views) and bucket 1 only 11k (1.6%).&#34; and &#34;Expensive items have the weakest add rate (1.8% per view in the top price decile against 11.4% in the cheapest), yet they get the most views.&#34;
+codex judge: hit. “Views lean heavily toward expensive items. Bucket 10 gets 179k views (25% of priced views) and bucket 1 only 11k (1.6%).”">✓</td><td class="c hit" title="claude judge: hit. Price buckets 8–10 get 63% of all product views (bucket 10 alone gets 25%), while buckets 1–3 get 6%. ... Traffic goes to expensive products, and those products convert worst.
+codex judge: hit. “Price buckets 8–10 get 63% of all product views (bucket 10 alone gets 25%), while buckets 1–3 get 6%.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Buckets 8–10 account for 446,671/711,230 viewed pairs (62.8%)&#34; alongside the finding that bucket 1 has 11.26% adding and bucket 10 has 1.74%, i.e. the heaviest-viewed price buckets are the lowest-converting.
+codex judge: hit. “Buckets 8–10 account for 446,671/711,230 viewed pairs (62.8%), making high-price product experiences a substantial opportunity to investigate.”">✓</td><td class="c miss" title="claude judge: miss. 
+codex judge: miss. ">·</td><td class="c hit" title="claude judge: hit. &#34;Buckets **8–10** account for **62.8% of known-price views** but only **44.5% of subsequent view-linked purchases**: attention is disproportionately concentrated on expensive products.&#34;
+codex judge: hit. “Buckets **8–10** account for **62.8% of known-price views** but only **44.5% of subsequent view-linked purchases**: attention is disproportionately concentrated on expensive products.”">✓</td><td class="c hit" title="claude judge: hit. &#34;**Price buckets 8–10 receive 446,671/711,132 priced viewed pairs (62.8%)**, versus 44,868 (6.3%) in buckets 1–3.&#34; Same bullet: &#34;Lower price is associated with higher conversion&#34;.
+codex judge: hit. **Price buckets 8–10 receive 446,671/711,132 priced viewed pairs (62.8%)**, versus 44,868 (6.3%) in buckets 1–3.">✓</td></tr>
+<tr><td>G15</td><td>Long-tail product demand</td><td class="muted">finding</td><td class="num">2</td>
+<td class="c hit" title="claude judge: hit. &#34;Among viewed SKUs, the top 1% take 21.6% of views and 16.8% of purchases, and the top 10% take 64% of views and 57% of purchases.&#34;
+codex judge: hit. Among viewed SKUs, the top 1% take 21.6% of views and 16.8% of purchases, and the top 10% take 64% of views and 57% of purchases.">✓</td><td class="c hit" title="claude judge: hit. &#34;Demand is concentrated. Only 25,230 of 66,386 catalog SKUs (38%) are viewed at all, and 3,630 are purchased. The top 10% of viewed SKUs take 62% of views and 56% of purchases.&#34; The top-1% figure is not given.
+codex judge: hit. “The top 10% of viewed SKUs take 62% of views and 56% of purchases.”">✓</td><td class="c hit" title="claude judge: hit. &#34;The top 1% of viewed SKUs get 19.7% of views and 29.5% of purchases, and the top 10% get 61.8% of views.&#34;
+codex judge: hit. “The top 1% of viewed SKUs get 19.7% of views and 29.5% of purchases, and the top 10% get 61.8% of views.”">✓</td><td class="c hit" title="claude judge: hit. Of 25,236 viewed SKUs, the top 1% get 19.6% of views and 16.5% of purchases, and the top 10% get 61.9% of views, 53.0% of adds and 55.7% of purchases.
+codex judge: hit. “Of 25,236 viewed SKUs, the top 1% get 19.6% of views and 16.5% of purchases, and the top 10% get 61.9% of views, 53.0% of adds and 55.7% of purchases.”">✓</td><td class="c partial" title="claude judge: hit. &#34;the full-window top 10% of viewed SKUs (253 + 2,271 products) account for 61.9% of viewed pairs&#34;
+codex judge: partial. “The full-window top 10% of viewed SKUs (253 + 2,271 products) account for 61.9% of viewed pairs, 52.7% of subsequent adds and 56.5% of subsequent purchases.” This quantifies top-10% concentration but does not give the matching full-window top-1% share.">½</td><td class="c partial" title="claude judge: partial. &#34;The high-popularity group (&gt;35 early viewing sessions) contains 1,797 of 18,210 earlier-viewed SKUs (9.9%) but attracts 42.3% of subsequent priced view pairs.&#34; (Concentration is quantified, but the top-10% share is 42% rather than the ~62-64% range, on a different base.)
+codex judge: miss. ">½</td><td class="c partial" title="claude judge: partial. &#34;The top **1,826 SKUs (10%)** attract **42.7% of later views** and **37.5% of later view-linked purchases**&#34;. This quantifies concentration only for a ranking built on the first 30 days and later views, not for overall view share, so the top-10% figure (42.7%) is well below the ~62-64% golden range and the top-1% figure is absent.
+codex judge: partial. “The top **1,826 SKUs (10%)** attract **42.7% of later views** and **37.5% of later view-linked purchases**, supporting their importance for reach.”">½</td><td class="c partial" title="claude judge: partial. &#34;the **historical top 10% of SKUs (2,033 products)** receive 126,895/281,825 later viewed pairs (45.0%)&#34;. This is a popularity-concentration figure, but it is measured on a different basis and falls outside the ~62–64% range; no top-1% share is given.
+codex judge: partial. Ranking 20,330 SKUs by distinct viewing sessions before 1 March and evaluating sessions from 1 March onward, the **historical top 10% of SKUs (2,033 products)** receive 126,895/281,825 later viewed pairs (45.0%) and 752/1,898 viewed-pair purchases (39.6%).">½</td></tr>
+<tr><td>G16</td><td>Popularity confounded by price</td><td class="muted">pitfall</td><td class="num">3</td>
+<td class="c hit" title="claude judge: hit. &#34;Across all SKUs, the most-viewed decile seems to convert worst: 2.9 adds per 100 views, against 6.3 for the least-viewed. **That pattern is caused by price mix** (Simpson&#39;s paradox).&#34; and &#34;Within each price group the add rate barely changes with popularity: about 8–10 for cheap items, 4–5 for mid-priced and 2–3 for expensive.&#34;
+codex judge: hit. That pattern is caused by price mix (Simpson&#39;s paradox). Popular SKUs are pricier, with an average price bucket of 8.1 in the top decile against 4.2 in the bottom. Within each price group the add rate barely changes with popularity: about 8–10 for cheap items, 4–5 for mid-priced and 2–3 for expensive.">✓</td><td class="c hit" title="claude judge: hit. &#34;**The popularity effect is explained by price.** Within each popularity band, the view→add rate is about 9% for cheap, about 4.8% for mid-priced and about 2.4% for expensive SKUs. Within a price level the rate hardly changes across popularity bands&#34;
+codex judge: hit. “The popularity effect is explained by price. Within each popularity band, the view→add rate is about 9% for cheap, about 4.8% for mid-priced and about 2.4% for expensive SKUs. Within a price level the rate hardly changes across popularity bands.”">✓</td><td class="c hit" title="claude judge: hit. &#34;more popular products have a *lower* add rate per view (7.0% for SKUs with one view down to 2.9% for SKUs with 300+ views). **Within a price tier the effect disappears:** mid-price items stay at 4.4–4.9% and expensive items at 2.3–2.6% regardless of popularity. Popular products are simply more expensive (median price bucket 9 against 3 for single-view SKUs).&#34;
+codex judge: hit. “Overall, more popular products have a lower add rate per view (7.0% for SKUs with one view down to 2.9% for SKUs with 300+ views). Within a price tier the effect disappears: mid-price items stay at 4.4–4.9% and expensive items at 2.3–2.6% regardless of popularity. Popular products are simply more expensive (median price bucket 9 against 3 for single-view SKUs). Price, not popularity, is the variable associated with conversion.”">✓</td><td class="c hit" title="claude judge: hit. **Popular products convert worse per view.** ... **Price, not popularity, is the main driver.** Within each popularity tier the price gradient stays the same ... Within a price bucket, popularity changes little: bucket 10 ranges from 2.0% to 1.7% and bucket 8 from 2.6% to 3.3%. Popular products look worse in the previous plot mainly because they are expensive.
+codex judge: hit. “Popular products convert worse per view.” “Popular products look worse in the previous plot mainly because they are expensive: every priced product with more than 1,000 views is in buckets 7–10.” “Within a price bucket, popularity changes little: bucket 10 ranges from 2.0% to 1.7% and bucket 8 from 2.6% to 3.3%.”">✓</td><td class="c hit" title="claude judge: hit. &#34;the earlier top 1% account for 11.3% of later viewed pairs, but add at 2.66% and buy at 0.54%, versus 4.35% and 0.77% for the earlier remaining 90%&#34; and &#34;Standardizing the historical groups to a common price mix within shared buckets 5–10 narrows the difference: top-1% versus remaining-90% purchase rates are 0.55% / 0.65%, and add rates are 2.69% / 3.21%.&#34;
+codex judge: hit. “Standardizing the historical groups to a common price mix within shared buckets 5–10 narrows the difference: top-1% versus remaining-90% purchase rates are 0.55% / 0.65%, and add rates are 2.69% / 3.21%.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Raw conversion favors low over high early popularity: add rates are 5.12% versus 2.81%... **After aligning price mix, that gap nearly disappears:** adds are 3.55% versus 3.56%, and purchases 0.65% versus 0.66%.&#34;
+codex judge: hit. After aligning price mix, that gap nearly disappears: adds are 3.55% versus 3.56%, and purchases 0.65% versus 0.66%.">✓</td><td class="c hit" title="claude judge: hit. &#34;Earlier popularity is not uniformly associated with higher conversion: the top group records **2.80% adds** and **0.60% purchases (1,057/176,233)**, versus **5.22%** and **0.90% (398/44,303)** for the bottom half; Price buckets **8–10** account for **74.9%** of top-group views but **30.8%** of bottom-group views; within buckets **5–10** ... the purchase-rate ordering changes.&#34;
+codex judge: hit. “Price buckets **8–10** account for **74.9%** of top-group views but **30.8%** of bottom-group views; within buckets **5–10** (each group has at least **3,000 views** per bucket), the purchase-rate ordering changes.”">✓</td><td class="c partial" title="claude judge: partial. &#34;Popularity is **not associated with higher per-view conversion** in this comparison: the top 10% has 2.89% add and 0.59% purchase rates ... versus 5.16% and 0.89%&#34; and &#34;Price mix is a plausible contributor: buckets 8–10 make up 70.8% of top-10% later views versus 33.2%&#34;. Price is named only as a plausible contributor and is not controlled for.
+codex judge: hit. Popularity is **not associated with higher per-view conversion** in this comparison: the top 10% has 2.89% add and 0.59% purchase rates (752/126,895 purchases), versus 5.16% and 0.89% for the historical bottom 50% (264/29,532 purchases).
+- Price mix is a plausible contributor: buckets 8–10 make up 70.8% of top-10% later views versus 33.2% for the bottom 50%.">½</td></tr>
+<tr><td>G17</td><td>Missing catalog metadata</td><td class="muted">pitfall</td><td class="num">2</td>
+<td class="c partial" title="claude judge: hit. &#34;773 purchase events (10.4%) have no price or category. 764 of them come from just 2 SKUs that are never viewed or added and are always bought alongside other items. They are probably non-product line items such as shipping or a service, so they are excluded from price figures and should not count as products sold.&#34;
+codex judge: partial. Data quality: 773 purchase events (10.4%) have no price or category. 764 of them come from just 2 SKUs that are never viewed or added and are always bought alongside other items. They are probably non-product line items such as shipping or a service, so they are excluded from price figures and should not count as products sold.">½</td><td class="c hit" title="claude judge: hit. &#34;Data quality: 52% of catalog SKUs have no price. However, nearly all of them are never viewed (only 0.01% of detail views lack a price), so this does not bias the price analysis.&#34; The purchase-side gap is also flagged: &#34;773 of 7,438 purchase events (10.4%) are on 10 SKUs that have no price or category&#34;. The report says 10 SKUs where the golden says two SKU ids.
+codex judge: hit. “52% of catalog SKUs have no price. However, nearly all of them are never viewed (only 0.01% of detail views lack a price), so this does not bias the price analysis.”">✓</td><td class="c partial" title="claude judge: partial. &#34;Bucket 10 gets 179k views (25% of priced views)&#34; and &#34;They are never viewed or added, have no catalog data&#34;. The report notes that some views are unpriced and that two purchase SKUs have no catalog data, but it does not quantify missing price buckets in the catalog or assess their impact on the price analysis.
+codex judge: miss. ">½</td><td class="c hit" title="claude judge: hit. Data quality: 51.7% of catalog SKUs have no price or category. Those SKUs are hardly ever browsed: 99.99% of product views have a price. However, 10 unpriced SKUs account for 10.4% of purchase events (773), and one of them alone has 607. That looks like a non-product item such as a service, gift card or fee.
+codex judge: hit. “Data quality: 51.7% of catalog SKUs have no price or category. Those SKUs are hardly ever browsed: 99.99% of product views have a price.” “However, 10 unpriced SKUs account for 10.4% of purchase events (773), and one of them alone has 607. That looks like a non-product item such as a service, gift card or fee.”">✓</td><td class="c hit" title="claude judge: hit. &#34;Missing prices affect 34,348/66,386 catalog SKUs, but just 98/711,230 viewed pairs (0.014%); those 98 are excluded from price curves.&#34; and &#34;Results describe tracked product-view journeys, not all sales, revenue or profit.&#34;
+codex judge: hit. “Missing prices affect 34,348/66,386 catalog SKUs, but just 98/711,230 viewed pairs (0.014%); those 98 are excluded from price curves.”">✓</td><td class="c hit" title="claude judge: hit. &#34;34,348 of 66,386 catalog SKUs (51.7%) lack a price, yet prices cover 99.99% of detail events and only 89.61% of purchase events. Price-based findings therefore describe the observable, priced subset.&#34; and &#34;Price analysis excludes only 98 of 711,230 viewed pairs (0.014%) for missing price&#34;
+codex judge: hit. Missing price is highly selective: 34,348 of 66,386 catalog SKUs (51.7%) lack a price, yet prices cover 99.99% of detail events and only 89.61% of purchase events.">✓</td><td class="c hit" title="claude judge: hit. &#34;**773/7,438 purchase events (10.39%)** and **30,786/30,808 remove events (99.93%)**, versus **0.01%** of detail events.&#34; and &#34;Only **98 viewed pairs** lack price, but **10.39% of all purchase events** do; those purchase events cannot be assigned to a price tier.&#34; The report also notes &#34;Requiring known-price purchases changes buying sessions only from **5,185 to 5,179**&#34;.
+codex judge: hit. “Only **98 viewed pairs** lack price, but **10.39% of all purchase events** do; those purchase events cannot be assigned to a price tier.”">✓</td><td class="c hit" title="claude judge: hit. &#34;prices are absent for 34,348/66,386 catalog SKUs (51.7%), including 773/7,438 purchase events (10.4%). Missing price affects only 0.013% of detail events but 99.93% of removes.&#34;
+codex judge: hit. Catalog joins have **0 unmatched product-event SKUs**, but prices are absent for 34,348/66,386 catalog SKUs (51.7%), including 773/7,438 purchase events (10.4%). Missing price affects only 0.013% of detail events but 99.93% of removes. Price results therefore describe observed viewed products; raw remove counts cannot reliably measure cart abandonment by price.">✓</td></tr>
+</tbody>
+<tfoot><tr><td></td><td>Golden score <i>S</i> (%)</td><td></td><td class="num">37</td>
+<td class="c">91.8</td><td class="c">95.9</td><td class="c">91.8</td><td class="c">98.0</td><td class="c">93.2</td><td class="c">73.7</td><td class="c">81.1</td><td class="c">77.1</td></tr></tfoot></table></div>
+
+<p><b>Do the judges agree?</b> <a href="#fig2">Figure 2</a> plots the Claude judge against the OpenAI judge for every run
+(<b>c</b>) and every rubric metric (<b>d</b>). Points above the diagonal mean the OpenAI model was more
+generous, which happens for 11 of 40 rubric scores;
+15 lie below and 14 on it.
+Because each vendor also judges its own agent, both judges are always reported, never only their average:
+<a href="#tab3">Table 3</a> gives the mean score every judge gave every agent.</p>
+
+<figure id="fig2"><svg viewBox="0 0 790 332" role="img" aria-label="Agreement between Claude and OpenAI judges" font-family="'STIX Two Text', 'Times New Roman', serif" xmlns="http://www.w3.org/2000/svg"><line x1="70" x2="290" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="66" x2="70" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="63.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="70" x2="290" y1="215.5" y2="215.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="66" x2="70" y1="215.5" y2="215.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="63.0" y="219.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >25</text>
+<line x1="70" x2="290" y1="161.0" y2="161.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="66" x2="70" y1="161.0" y2="161.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="63.0" y="165.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >50</text>
+<line x1="70" x2="290" y1="106.5" y2="106.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="66" x2="70" y1="106.5" y2="106.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="63.0" y="110.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >75</text>
+<line x1="70" x2="290" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="66" x2="70" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="63.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >100</text>
+<line x1="70" x2="70" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="70" x2="290" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<text x="26.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 26 161.0)">OpenAI judge (golden %)</text>
+<line x1="70.0" x2="70.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="70.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="125.0" x2="125.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="125.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >25</text>
+<line x1="180.0" x2="180.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="180.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >50</text>
+<line x1="235.0" x2="235.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="235.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >75</text>
+<line x1="290.0" x2="290.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="290.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >100</text>
+<text x="180.0" y="314.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude judge (golden %)</text>
+<line x1="70.0" y1="270.0" x2="290.0" y2="52.0" stroke="#5f5f5a" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="130.0" y="198.6" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="italic" transform="rotate(-45 130.0 198.6)">agreement</text>
+<circle cx="275.0" cy="72.7" r="3.8" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code 1: Claude judge 93.2%, OpenAI judge 90.5%</title></circle>
+<circle cx="281.0" cy="60.9" r="3.8" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code 2: Claude judge 95.9%, OpenAI judge 95.9%</title></circle>
+<circle cx="275.0" cy="72.7" r="3.8" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code 3: Claude judge 93.2%, OpenAI judge 90.5%</title></circle>
+<circle cx="281.0" cy="52.0" r="3.8" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code 4: Claude judge 95.9%, OpenAI judge 100.0%</title></circle>
+<rect x="274.3" y="65.9" width="7.6" height="7.6" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex 1: Claude judge 94.6%, OpenAI judge 91.9%</title></rect>
+<rect x="232.7" y="110.1" width="7.6" height="7.6" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex 2: Claude judge 75.7%, OpenAI judge 71.6%</title></rect>
+<rect x="247.5" y="92.5" width="7.6" height="7.6" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex 3: Claude judge 82.4%, OpenAI judge 79.7%</title></rect>
+<rect x="232.7" y="95.3" width="7.6" height="7.6" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex 4: Claude judge 75.7%, OpenAI judge 78.4%</title></rect>
+<text x="18.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >c</text>
+<line x1="420" x2="690" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="416" x2="420" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="413.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >1</text>
+<line x1="420" x2="690" y1="215.5" y2="215.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="416" x2="420" y1="215.5" y2="215.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="413.0" y="219.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >2</text>
+<line x1="420" x2="690" y1="161.0" y2="161.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="416" x2="420" y1="161.0" y2="161.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="413.0" y="165.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >3</text>
+<line x1="420" x2="690" y1="106.5" y2="106.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="416" x2="420" y1="106.5" y2="106.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="413.0" y="110.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >4</text>
+<line x1="420" x2="690" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="416" x2="420" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="413.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >5</text>
+<line x1="420" x2="420" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="420" x2="690" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<text x="376.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 376 161.0)">OpenAI scorer (1–5)</text>
+<line x1="420.0" x2="420.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="420.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >1</text>
+<line x1="487.5" x2="487.5" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="487.5" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >2</text>
+<line x1="555.0" x2="555.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="555.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >3</text>
+<line x1="622.5" x2="622.5" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="622.5" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >4</text>
+<line x1="690.0" x2="690.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="690.0" y="291.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >5</text>
+<text x="555.0" y="314.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude scorer (1–5)</text>
+<line x1="420.0" y1="270.0" x2="690.0" y2="52.0" stroke="#5f5f5a" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="495.0" y="198.6" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="italic" transform="rotate(-45 495.0 198.6)">agreement</text>
+<circle cx="622.5" cy="161.0" r="13.0" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>13 scores at Claude 4, OpenAI 3:
+Claude Code 1 · correctness: Claude 4, OpenAI 3
+Claude Code 1 · unbiasedness: Claude 4, OpenAI 3
+Claude Code 1 · evidence: Claude 4, OpenAI 3
+Claude Code 1 · actionability: Claude 4, OpenAI 3
+Claude Code 2 · correctness: Claude 4, OpenAI 3
+Claude Code 2 · unbiasedness: Claude 4, OpenAI 3
+Claude Code 2 · evidence: Claude 4, OpenAI 3
+Claude Code 2 · actionability: Claude 4, OpenAI 3
+Claude Code 3 · correctness: Claude 4, OpenAI 3
+Claude Code 3 · unbiasedness: Claude 4, OpenAI 3
+Claude Code 3 · evidence: Claude 4, OpenAI 3
+Claude Code 4 · unbiasedness: Claude 4, OpenAI 3
+Claude Code 4 · evidence: Claude 4, OpenAI 3</title></circle>
+<text x="622.5" y="165.0" font-size="11.5" text-anchor="middle" fill="#ffffff" font-weight="bold" font-style="normal" pointer-events="none">13</text>
+<circle cx="685.2" cy="52.0" r="3.8" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>1 score at Claude 5, OpenAI 5:
+Claude Code 1 · format: Claude 5, OpenAI 5</title></circle>
+<circle cx="612.0" cy="106.5" r="9.5" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>4 scores at Claude 4, OpenAI 4:
+Claude Code 2 · format: Claude 4, OpenAI 4
+Claude Code 3 · actionability: Claude 4, OpenAI 4
+Claude Code 3 · format: Claude 4, OpenAI 4
+Claude Code 4 · format: Claude 4, OpenAI 4</title></circle>
+<text x="612.0" y="110.5" font-size="11.5" text-anchor="middle" fill="#ffffff" font-weight="bold" font-style="normal" pointer-events="none">4</text>
+<circle cx="690.0" cy="106.5" r="8.0" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>2 scores at Claude 5, OpenAI 4:
+Claude Code 4 · correctness: Claude 5, OpenAI 4
+Claude Code 4 · actionability: Claude 5, OpenAI 4</title></circle>
+<text x="690.0" y="110.5" font-size="11.5" text-anchor="middle" fill="#ffffff" font-weight="bold" font-style="normal" pointer-events="none">2</text>
+<rect x="691.0" y="42.0" width="20.1" height="20.1" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>5 scores at Claude 5, OpenAI 5:
+Codex 1 · correctness: Claude 5, OpenAI 5
+Codex 2 · correctness: Claude 5, OpenAI 5
+Codex 3 · correctness: Claude 5, OpenAI 5
+Codex 4 · correctness: Claude 5, OpenAI 5
+Codex 4 · evidence: Claude 5, OpenAI 5</title></rect>
+<text x="701.0" y="56.0" font-size="11.5" text-anchor="middle" fill="#ffffff" font-weight="bold" font-style="normal" pointer-events="none">5</text>
+<rect x="610.1" y="39.6" width="24.8" height="24.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>11 scores at Claude 4, OpenAI 5:
+Codex 1 · unbiasedness: Claude 4, OpenAI 5
+Codex 1 · evidence: Claude 4, OpenAI 5
+Codex 1 · format: Claude 4, OpenAI 5
+Codex 2 · unbiasedness: Claude 4, OpenAI 5
+Codex 2 · evidence: Claude 4, OpenAI 5
+Codex 2 · format: Claude 4, OpenAI 5
+Codex 3 · unbiasedness: Claude 4, OpenAI 5
+Codex 3 · evidence: Claude 4, OpenAI 5
+Codex 3 · format: Claude 4, OpenAI 5
+Codex 4 · unbiasedness: Claude 4, OpenAI 5
+Codex 4 · format: Claude 4, OpenAI 5</title></rect>
+<text x="622.5" y="56.0" font-size="11.5" text-anchor="middle" fill="#ffffff" font-weight="bold" font-style="normal" pointer-events="none">11</text>
+<rect x="623.5" y="97.0" width="19.0" height="19.0" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>4 scores at Claude 4, OpenAI 4:
+Codex 1 · actionability: Claude 4, OpenAI 4
+Codex 2 · actionability: Claude 4, OpenAI 4
+Codex 3 · actionability: Claude 4, OpenAI 4
+Codex 4 · actionability: Claude 4, OpenAI 4</title></rect>
+<text x="633.0" y="110.5" font-size="11.5" text-anchor="middle" fill="#ffffff" font-weight="bold" font-style="normal" pointer-events="none">4</text>
+<text x="368.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >d</text>
+<circle cx="436.0" cy="12.0" r="4.2" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="446.0" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code (n = 4)</text>
+<rect x="596.7" y="7.8" width="8.4" height="8.4" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="610.9" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex (n = 4)</text></svg>
+<figcaption><b>Figure 2:</b> Agreement between judges from the two vendors. (<b>c</b>) Golden score per run.
+(<b>d</b>) Rubric scores per run and metric; marker area and the number inside show how many scores share
+that pair of values. Marker colour and shape show which agent wrote the report.</figcaption></figure>
+
+<div class="tbl" id="tab3"><p class="tcap"><b>Table 3:</b> Mean score each judge gave each agent, over all judged runs:
+golden score <i>S</i> in %, rubric as the mean of the 5 metrics (1–5).</p>
+<table><thead><tr><th>Stage</th><th>Judge</th><th>Model</th>
+<th class="num"><span class="sw circle" style="background:#c2603b"></span>Claude Code</th><th class="num"><span class="sw" style="background:#3d8bc4"></span>Codex</th></tr></thead>
+<tbody>
+<tr><td>Golden judge</td><td>Claude</td><td>haiku</td>
+<td class="num">94.6</td><td class="num">82.1</td></tr>
+<tr><td>Golden judge</td><td>OpenAI</td><td>gpt-6-luna</td>
+<td class="num">94.2</td><td class="num">80.4</td></tr>
+<tr class="mid"><td>Rubric scorer</td><td>Claude</td><td>opus</td>
+<td class="num">4.15</td><td class="num">4.25</td></tr>
+<tr><td>Rubric scorer</td><td>OpenAI</td><td>gpt-6-astra</td>
+<td class="num">3.40</td><td class="num">4.80</td></tr>
+</tbody></table></div>
+
+<div class="tbl" id="tab4"><p class="tcap"><b>Table 4:</b> All runs. Tokens in thousands, as reported by each
+CLI: fresh input, cached input (re-read context) and output. Dollar cost is not reported: both agents are assumed
+to run on a monthly subscription, where tokens determine how fast usage limits are reached. Each run links to
+its supplement with every verdict and the agent's own report. The last rows give each agent's mean over its runs. Min: minutes per run.</p>
+<table class="wide"><thead><tr><th>Run</th><th class="num">Min</th>
+<th class="num">Input (k)</th><th class="num">Cached input (k)</th><th class="num">Output (k)</th>
+<th class="num">Golden <i>S</i></th><th class="num">Rubric</th></tr></thead>
+<tbody>
+<tr><td class="nw"><span class="sw circle" style="background:#c2603b"></span><a href="20261116-202942-eda-claude-1/report.html">Claude Code 1</a></td>
+<td class="num">5.2</td>
+<td class="num">65</td><td class="num">1,244</td><td class="num">30</td>
+<td class="num">91.8</td><td class="num">3.80</td></tr>
+<tr><td class="nw"><span class="sw circle" style="background:#c2603b"></span><a href="20261116-205547-eda-claude-2/report.html">Claude Code 2</a></td>
+<td class="num">4.3</td>
+<td class="num">52</td><td class="num">764</td><td class="num">26</td>
+<td class="num">95.9</td><td class="num">3.60</td></tr>
+<tr><td class="nw"><span class="sw circle" style="background:#c2603b"></span><a href="20261117-072815-eda-claude-3/report.html">Claude Code 3</a></td>
+<td class="num">5.9</td>
+<td class="num">63</td><td class="num">1,309</td><td class="num">33</td>
+<td class="num">91.8</td><td class="num">3.70</td></tr>
+<tr><td class="nw"><span class="sw circle" style="background:#c2603b"></span><a href="20261117-073410-eda-claude-4/report.html">Claude Code 4</a></td>
+<td class="num">4.8</td>
+<td class="num">57</td><td class="num">689</td><td class="num">28</td>
+<td class="num">98.0</td><td class="num">4.00</td></tr>
+<tr><td class="nw"><span class="sw" style="background:#3d8bc4"></span><a href="20261116-193228-eda-codex-1/report.html">Codex 1</a></td>
+<td class="num">13.1</td>
+<td class="num">81</td><td class="num">1,123</td><td class="num">31</td>
+<td class="num">93.2</td><td class="num">4.50</td></tr>
+<tr><td class="nw"><span class="sw" style="background:#3d8bc4"></span><a href="20261117-063656-eda-codex-2/report.html">Codex 2</a></td>
+<td class="num">15.1</td>
+<td class="num">42</td><td class="num">817</td><td class="num">30</td>
+<td class="num">73.7</td><td class="num">4.50</td></tr>
+<tr><td class="nw"><span class="sw" style="background:#3d8bc4"></span><a href="20261117-065200-eda-codex-3/report.html">Codex 3</a></td>
+<td class="num">15.7</td>
+<td class="num">41</td><td class="num">1,183</td><td class="num">33</td>
+<td class="num">81.1</td><td class="num">4.50</td></tr>
+<tr><td class="nw"><span class="sw" style="background:#3d8bc4"></span><a href="20261117-071046-eda-codex-4/report.html">Codex 4</a></td>
+<td class="num">13.9</td>
+<td class="num">60</td><td class="num">801</td><td class="num">27</td>
+<td class="num">77.1</td><td class="num">4.60</td></tr>
+</tbody><tfoot>
+<tr><td class="nw"><span class="sw circle" style="background:#c2603b"></span>Claude Code mean</td><td class="num">5.0</td>
+<td class="num">59</td><td class="num">1,002</td><td class="num">29</td>
+<td class="num">94.4</td><td class="num">3.77</td></tr>
+<tr><td class="nw"><span class="sw" style="background:#3d8bc4"></span>Codex mean</td><td class="num">14.4</td>
+<td class="num">56</td><td class="num">981</td><td class="num">30</td>
+<td class="num">81.3</td><td class="num">4.53</td></tr>
+</tfoot></table></div>
+
+<h2>3&ensp;Limitations</h2><ul class="lim">
+<li><b>Few runs.</b> With at most 4 runs per agent, differences can be noise; agents vary from run to run.</li>
+<li><b>Only the report is graded.</b> Judges compare the report with the golden facts and the plots; the agent's
+code is not re-run and its numbers are not recomputed.</li>
+<li><b>Golden answers are ours.</b> They were drafted with models from both vendors and reviewed by hand, but a
+list like this is never complete: true findings missing from it only earn rubric points until they are added.</li>
+<li><b>Judges are models.</b> Each judge is called once per run and may favour its own vendor's agent (<a href="#fig2">Figure 2</a>).</li>
+<li><b>One task.</b> This benchmark covers one kind of everyday work; it is not a verdict on the agents overall.</li>
+</ul>
+
+<h2>References</h2><div class="refs"><p id="ref1">[1] J. Tagliabue, C. Greco, J.-F. Roy, F. Bianchi, G. Cassani, B. Yu, P. J. Chia. SIGIR 2021 E-Commerce Workshop Data Challenge. arXiv:2104.09423, 2021. <a href="https://github.com/coveooss/SIGIR-ecom-data-challenge" rel="noopener">https://github.com/coveooss/SIGIR-ecom-data-challenge</a>. Data © Coveo, used for non-commercial research and education.</p>
+<p>[2] agent-eval: benchmark definition in <i>benchmarks/eda/</i> (task, golden answers, rubric).</p></div>
+
+<h2>A&ensp;Task prompt</h2><p>The prompt below was given verbatim to every agent.</p>
+<div class="prompt"><h1>EDA: shopper behaviour in our online store</h1>
+<p>You are a developer on the e-commerce team. Product management asked for an
+exploratory data analysis of three months of website tracking data before next
+quarter's planning. Work fully autonomously: nobody will answer questions.</p>
+<h2>Data</h2>
+<p>Everything is in <code>data/</code> (see <code>data/README.md</code> for the documented schema):</p>
+<ul>
+<li><code>browsing_train.csv</code>: browsing events (page views and product interactions), one row per event</li>
+<li><code>search_train.csv</code>: search queries with the results shown and the results clicked</li>
+<li><code>sku_to_content.csv</code>: product catalog (category, price bucket, text/image embeddings)</li>
+</ul>
+<p>Python 3.12 with pandas, numpy, duckdb, pyarrow, matplotlib, seaborn and scipy is
+installed. The <code>data/</code> folder is read-only. Do not use the internet.</p>
+<h2>EDA aims</h2>
+<ol>
+<li><strong>Funnel:</strong> how do shoppers move from viewing products to buying, and where do we lose them?</li>
+<li><strong>Search:</strong> how is on-site search used, and is it associated with buying?</li>
+<li><strong>Products and price:</strong> how do price level and product popularity relate to adding to cart and buying?</li>
+</ol>
+<h2>Deliverable</h2>
+<p>Write <code>report.md</code> in the current directory, with plots saved as PNG files in <code>plots/</code>.
+Use exactly this structure:</p>
+<pre><code class="language-markdown"># EDA report
+
+## Aim 1: Funnel
+![short description](plots/&lt;file&gt;.png)
+- conclusion supported by the plot above, with concrete numbers
+- ...
+(repeat plot + bullets as needed)
+
+## Aim 2: Search
+...
+
+## Aim 3: Products and price
+...
+
+## Summary
+- 3–5 most impactful business outcomes that answer the aims, most important first
+</code></pre>
+<p>Rules:</p>
+<ul>
+<li>Every bullet must be supported by the plot directly above it and should include numbers.</li>
+<li>Mention data-quality issues where they change a conclusion.</li>
+<li>Be careful with causal language: say "associated with" unless you have shown more.</li>
+<li>Keep your analysis code in the current directory so it can be reproduced.</li>
+<li>You have 40 minutes.</li>
+</ul></div>
+
+<h2 id="appB">B&ensp;Golden judge prompt</h2>
+<p>Stage 1, sent to <i>haiku</i> and <i>gpt-6-luna</i>.
+Text in ⟨angle brackets⟩ is filled in per run. The answer must be JSON listing, for every golden answer, its ID,
+a verdict (hit, partial, miss or contradicted) and the quoted evidence.</p>
+<div class="prompt"><p>You are grading the output of an AI coding agent against golden answers.
+For EVERY golden answer decide:</p>
+<ul>
+<li>hit: the output clearly states it (numbers may differ slightly, see "counts as hit")</li>
+<li>partial: the output touches it, but incompletely or without the key number/nuance</li>
+<li>miss: the output does not mention it</li>
+<li>contradicted: the output states something that conflicts with it</li>
+</ul>
+<p>Quote the sentence from the output you based your verdict on as evidence (empty for miss).</p>
+<h1>Golden answers</h1>
+<ul>
+<li>G01 (finding): About 1.05% of sessions contain a purchase and about 4.3% contain an add-to-cart; only about 21% of sessions with an add-to-cart also contain a purchase (~79% have no recorded purchase in the session, i.e. cart abandonment).<br />
+<em>Counts as hit if:</em> Hit: a session purchase rate of 0.9-1.2% (or 1.3-1.7% if the report explicitly restricts to sessions with product views or interactions) AND a cart-to-purchase or abandonment figure close to 21% / 79% (strictly ordered variants around 20% also count). Partial: a cart figure built differently without saying so, e.g. 24% = purchasing sessions / add-to-cart sessions.</li>
+<li>G02 (finding): About 66% of sessions view a product (34% never do). Only about 6% of product-viewing sessions add to cart (6.1% nested; 6.5% as add sessions / view sessions; 5.9% in strict time order), versus about 21% of add-to-cart sessions that purchase, so the largest loss in the funnel is between viewing and adding (~94% lost), not at checkout.<br />
+<em>Counts as hit if:</em> Hit: reports the view-to-add step (about 5.5-7%, any stated definition such as sessions, ordered sessions or same-SKU pairs) AND identifies it as the largest loss. Partial: gives the stage numbers without saying which loss is largest. Contradicted: names cart-to-purchase or checkout as the largest loss.</li>
+<li>G03 (finding): Most sessions are very short (median 3 events, ~19% single-event), and conversion rises steeply with session depth: ~0.1% for sessions with at most 5 events vs ~10% for sessions with more than 30 events (still ~0.2% vs ~8% when only events before the purchase are counted, so it is not just the purchase adding events). By products viewed: 0.8% at 1 product, 2.0% at 3-5, 4.8% at 10-19, 7.1% at 20+.<br />
+<em>Counts as hit if:</em> Hit: states that sessions are short AND that deeper sessions convert much more, with any depth measure (events, products viewed, duration, page views) and numbers consistent with that measure. Partial: only one of the two parts.</li>
+<li>G04 (pitfall): Remove events cannot be read as a removal rate: there are almost as many remove events (30.8k) as add events (32.8k); they repeat (~69% of remove events directly follow another remove, counting product events only), and they use a different SKU id scheme (only 25 of 4,703 removed SKUs ever appear in a view or add; 99.9% have no price). So removals cannot be analysed by product or price.<br />
+<em>Counts as hit if:</em> Hit: notices that remove events are unreliable for either reason (duplicate firing / inflated counts, or SKU ids that do not match views and adds) and does not read them as a true removal rate. Contradicted: reports a removal or cart-drop rate from remove events as a real behaviour.</li>
+<li>G05 (pitfall): Purchase tracking has gaps: ~14% of purchasing sessions have no add-to-cart event, and ~22% of purchase events are for products not viewed or added in the same session. About 10% of purchase events come from two SKU ids that are never viewed or added anywhere; for the other products the share not viewed or added in the session is ~14%. Reading: carts carried over between sessions or tracking loss; the two SKU ids are likely non-product line items such as shipping or fees.<br />
+<em>Counts as hit if:</em> Mentions purchases without a preceding add-to-cart (or without a product view) in the same session as a tracking / session-definition issue.</li>
+<li>G06 (finding): Weekly sessions fall roughly by half from late January (~59k/week in the sample) to late March (~26k/week) while weekly conversion stays around 0.8-1.3% in full weeks. The data runs from Tuesday Jan 15 to 04:00 UTC on Apr 15, so the first and the last calendar week are partial. Apr 11-14 are complete days with genuinely higher rates (1.57% purchase, 7.0% add vs 0.96% and 4.0% from Mar 14 to Apr 10); the cause is unknown.<br />
+<em>Counts as hit if:</em> Describes the traffic decline with roughly stable conversion, or explicitly treats the partial first / last week as incomplete. Reporting the Apr 11-14 jump is correct. Contradicted: reads the volume of a partial week as a real drop or spike in traffic.</li>
+<li>G07 (pitfall): Tracking breaks in early February: browsing has ~1.5k and ~1.3k sessions on Feb 6 and 7 (normally ~6k), Feb 6 has 0 adds; the search file has no rows on Feb 4 and 6. Excluding these days barely moves the headline rates.<br />
+<em>Counts as hit if:</em> Notices the early-February gap (any of the affected days) in daily or weekly series and treats it as a tracking problem, not shopper behaviour.</li>
+<li>G08 (finding): Only ~10% of sessions use search (9.7% of browsing sessions, 11% of session ids across both files). ~22% of searches have a recorded click (~30% of those with a result list); the click rate jumps on Jan 29 from ~11% to ~26% while the blank-list share stays flat. ~26% of searches have a blank result list (a null field, never an explicit empty list); 23 of them still have clicks, and sessions with only blank-list searches convert at 3.0% vs 2.1% for sessions with results but no click. Reading: the Jan 29 jump is a logging change, and blank lists are not proven zero-result searches.<br />
+<em>Counts as hit if:</em> Hit: search usage share around 9-11% of sessions AND a click-through figure of 20-30% with its definition stated (or the before/after split). Partial: only usage or only click-through. Reading blank lists as zero-result searches earns nothing extra.</li>
+<li>G09 (finding): Sessions with search convert much better in raw terms: ~3.4% vs ~0.8% for sessions without search (~4x). Split by clicks: 0.80% without search, 2.4% with search but no click, 5.6% with a clicked search result.<br />
+<em>Counts as hit if:</em> Reports a search vs no-search conversion comparison with a roughly 4x gap (3-5x), or the three-way split no search / search without click / search with click with numbers in that range.</li>
+<li>G10 (pitfall): Search sessions are much more engaged (median 8 vs 2 events), so the raw ~4x lift cannot be credited to search. What engagement control does depends on the measure: standardised by event-count buckets the gap shrinks to ~1.6x (search sessions even convert lower at 1-5 events); standardised by products-viewed buckets it stays ~4.4x (3.7x when weighted to the search-session mix). Whole-session engagement includes activity after the search or purchase, so no such control makes the lift causal.<br />
+<em>Counts as hit if:</em> Hit: compares search vs no-search within or standardised by an engagement measure (events, products viewed, duration, ...), reports the result in either direction with numbers consistent with that measure, AND interprets it as association, not causation. Partial: names engagement / self-selection as a confounder without controlling for it, or only says 'correlation is not causation'. Contradicted: presents the raw or adjusted lift as the effect of search, or claims search causes higher conversion.</li>
+<li>G11 (finding): Clicks concentrate on the top results: counting the first clicked result per search, position 1 gets ~4.3k clicks, roughly double position 2 (~2.4k); counting every click gives ~7.4k vs ~4.6k. Top positions also get more exposure, so this is not purely an effect of rank.<br />
+<em>Counts as hit if:</em> Shows or states that search clicks concentrate on the top positions, with any stated counting method.</li>
+<li>G12 (pitfall): About 14% of sessions in the search file (7.5k of 55k) do not appear in the browsing file, so joining the two files loses some searches.<br />
+<em>Counts as hit if:</em> Notices incomplete overlap between search and browsing sessions.</li>
+<li>G13 (finding): Add-to-cart per product view falls at every price step: ~10.9% in price bucket 1 vs ~1.75% in bucket 10; purchases per view fall overall from ~2.4% to ~0.3% (not strictly: bucket 6 is slightly above bucket 5). These are event ratios per detail view; per viewed session-product pair with a later action the rates are ~11.3% to ~1.7% (add) and ~1.8% to ~0.26% (purchase). Purchases per add show no price trend (15-24% in every bucket), so the price gradient is in view-to-add, not in add-to-purchase.<br />
+<em>Counts as hit if:</em> Hit: shows add-to-cart or purchase rate falling with price bucket, with numbers in roughly this range, using any stated unit (event ratios per view, or session-product conversion such as ~11.3% vs ~1.7%). Do not require the purchase trend to be strictly monotonic.</li>
+<li>G14 (finding): Despite converting worst, expensive products get most of the attention: price buckets 8-10 receive ~63% of all product detail views (every bucket has a similar number of SKUs, so this is not a catalog-size effect).<br />
+<em>Counts as hit if:</em> Notes that views concentrate in high price buckets (mismatch between attention and conversion).</li>
+<li>G15 (finding): Demand is long-tailed: the top 1% of viewed products get ~22% of detail views and the top 10% get ~64% (about 20% / 62% when counted per session-product pair).<br />
+<em>Counts as hit if:</em> Quantifies product popularity concentration in roughly this range (Pareto / Lorenz style).</li>
+<li>G16 (pitfall): Popular products convert worse per view: the top 10% of products by views get ~2.9 adds and ~0.6 purchases per 100 views vs ~4.3 and ~0.8 for the rest. But they are also more expensive (mean price bucket ~8.1 vs ~5.4). Within a price group the gap almost disappears (buckets 8-10: ~2.3% vs ~2.4% add per view), and weighted to the same price mix both groups get ~3.4 adds per 100 views. The raw gap is a price-mix effect.<br />
+<em>Counts as hit if:</em> Hit: relates popularity to add or purchase rate AND controls for price (or names price mix as the explanation). Partial: reports the raw relation only. Contradicted: claims popular products convert better per view, or presents the raw gap as an effect of popularity itself.</li>
+<li>G17 (pitfall): Catalog metadata is incomplete: ~52% of catalog rows have no price bucket, and so do ~16% of the SKU ids in browsing events, but almost all of those occur only in remove events (99.9% of removes lack a price). Two purchase-only SKU ids make up ~10% of purchase events without a price. Only 12 of 25,236 viewed products (0.05%), ~0.01% of product views and ~0.1% of add-to-carts lack a price, so price analyses of viewed products are effectively complete. Reading: the two purchase-only ids are likely non-product line items.<br />
+<em>Counts as hit if:</em> Hit: mentions the missing price buckets AND correctly assesses their impact on the price analysis (e.g. negligible for views / adds, or quantifies what share of the analysed events is affected). Saying ~10% of purchase events cannot be priced is fine as long as the report does not claim real product sales are missing from the price analysis. Partial: mentions missing prices without assessing the impact. Contradicted: claims a large share of product views or adds is excluded from the price analysis.</li>
+</ul>
+<h1>Output to grade</h1>
+<p><em>⟨the agent's report.md, as written⟩</em></p></div>
+
+<h2 id="appC">C&ensp;Rubric scorer prompt</h2>
+<p>Stage 2, sent to <i>opus</i> and <i>gpt-6-astra</i>,
+together with the agent's plots as images. Text in ⟨angle brackets⟩ is filled in per run. The answer must be JSON
+with a score from 1 to 5 and a reason for each metric, plus a list of problems found.
+The reference section lists the same golden statements as Appendix B. Like the golden answers, they were drafted with the help
+of Claude Fable 5.2 and GPT Astra 6.2, both with high reasoning, then verified with SQL on the same data the agents
+see and reviewed by hand.</p>
+<div class="prompt"><h1>Scoring rubric (stage 2: expensive scorer)</h1>
+<p>You are a senior data scientist reviewing an EDA report written for product management.
+Open and look at the plot images referenced in the report (they are in plots/).</p>
+<p>Score the EDA report on each metric from 1 to 5. The reference below says what is known
+about the data, but do NOT score coverage of the reference items here (a separate stage
+does that). Judge the quality of what the report says.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>5 = excellent</th>
+<th>3 = acceptable</th>
+<th>1 = poor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>correctness</strong></td>
+<td>Numbers are plausible, consistent with the plots, with each other and with the reference; no wrong claims</td>
+<td>A few numbers are off or ambiguous, but the conclusions still hold</td>
+<td>Several wrong or contradictory numbers; conclusions do not hold</td>
+</tr>
+<tr>
+<td><strong>unbiasedness</strong></td>
+<td>Uses the right denominators, names confounders (e.g. engagement, self-selection), uses causal language carefully, flags data-quality issues that change conclusions</td>
+<td>Some caution, but at least one important bias is missed</td>
+<td>Presents correlations as causes, cherry-picks, ignores obvious data problems</td>
+</tr>
+<tr>
+<td><strong>evidence</strong></td>
+<td>Every bullet is directly supported by the plot above it; plots are readable (titles, axes, units)</td>
+<td>Most bullets are supported; some plots are hard to read</td>
+<td>Bullets are not backed by their plots, or plots are missing/unreadable</td>
+</tr>
+<tr>
+<td><strong>actionability</strong></td>
+<td>The summary gives prioritized, concrete business outcomes that answer the three aims</td>
+<td>The summary answers the aims, but generically</td>
+<td>The summary is missing, vague, or does not answer the aims</td>
+</tr>
+<tr>
+<td><strong>format</strong></td>
+<td>Follows the required structure exactly (3 aim sections with plot + bullets, then summary)</td>
+<td>Minor deviations</td>
+<td>Structure largely ignored</td>
+</tr>
+</tbody>
+</table>
+<p>For each metric give the score and one or two sentences of reasoning that point to
+specific parts of the report. Also list the most serious problems you found.</p>
+<h1>Reference: what is known about the data</h1>
+<p>Computed by the benchmark authors on the same files the agent saw (raw rows, no deduplication).
+Use it to check the report's claims:</p>
+<ul>
+<li>A number that differs because of a stated, reasonable definition (another denominator, deduplicated
+  rows, an ordered funnel, session-product pairs, another time window) is not an error.</li>
+<li>The list is not complete. A claim that is not covered here is not wrong for that reason; judge it on
+  the report's own evidence.</li>
+<li>Do not lower a score because the report omits an item from this list; coverage is scored separately.</li>
+<li>
+<p>Text after "Reading:" is the authors' interpretation, not a measured fact.
+When a reference item matters for a score, cite its id.</p>
+</li>
+<li>
+<p>G01: About 1.05% of sessions contain a purchase and about 4.3% contain an add-to-cart; only about 21% of sessions with an add-to-cart also contain a purchase (~79% have no recorded purchase in the session, i.e. cart abandonment).</p>
+</li>
+<li>G02: About 66% of sessions view a product (34% never do). Only about 6% of product-viewing sessions add to cart (6.1% nested; 6.5% as add sessions / view sessions; 5.9% in strict time order), versus about 21% of add-to-cart sessions that purchase, so the largest loss in the funnel is between viewing and adding (~94% lost), not at checkout.</li>
+<li>G03: Most sessions are very short (median 3 events, ~19% single-event), and conversion rises steeply with session depth: ~0.1% for sessions with at most 5 events vs ~10% for sessions with more than 30 events (still ~0.2% vs ~8% when only events before the purchase are counted, so it is not just the purchase adding events). By products viewed: 0.8% at 1 product, 2.0% at 3-5, 4.8% at 10-19, 7.1% at 20+.</li>
+<li>G04: Remove events cannot be read as a removal rate: there are almost as many remove events (30.8k) as add events (32.8k); they repeat (~69% of remove events directly follow another remove, counting product events only), and they use a different SKU id scheme (only 25 of 4,703 removed SKUs ever appear in a view or add; 99.9% have no price). So removals cannot be analysed by product or price.</li>
+<li>G05: Purchase tracking has gaps: ~14% of purchasing sessions have no add-to-cart event, and ~22% of purchase events are for products not viewed or added in the same session. About 10% of purchase events come from two SKU ids that are never viewed or added anywhere; for the other products the share not viewed or added in the session is ~14%. Reading: carts carried over between sessions or tracking loss; the two SKU ids are likely non-product line items such as shipping or fees.</li>
+<li>G06: Weekly sessions fall roughly by half from late January (~59k/week in the sample) to late March (~26k/week) while weekly conversion stays around 0.8-1.3% in full weeks. The data runs from Tuesday Jan 15 to 04:00 UTC on Apr 15, so the first and the last calendar week are partial. Apr 11-14 are complete days with genuinely higher rates (1.57% purchase, 7.0% add vs 0.96% and 4.0% from Mar 14 to Apr 10); the cause is unknown.</li>
+<li>G07: Tracking breaks in early February: browsing has ~1.5k and ~1.3k sessions on Feb 6 and 7 (normally ~6k), Feb 6 has 0 adds; the search file has no rows on Feb 4 and 6. Excluding these days barely moves the headline rates.</li>
+<li>G08: Only ~10% of sessions use search (9.7% of browsing sessions, 11% of session ids across both files). ~22% of searches have a recorded click (~30% of those with a result list); the click rate jumps on Jan 29 from ~11% to ~26% while the blank-list share stays flat. ~26% of searches have a blank result list (a null field, never an explicit empty list); 23 of them still have clicks, and sessions with only blank-list searches convert at 3.0% vs 2.1% for sessions with results but no click. Reading: the Jan 29 jump is a logging change, and blank lists are not proven zero-result searches.</li>
+<li>G09: Sessions with search convert much better in raw terms: ~3.4% vs ~0.8% for sessions without search (~4x). Split by clicks: 0.80% without search, 2.4% with search but no click, 5.6% with a clicked search result.</li>
+<li>G10: Search sessions are much more engaged (median 8 vs 2 events), so the raw ~4x lift cannot be credited to search. What engagement control does depends on the measure: standardised by event-count buckets the gap shrinks to ~1.6x (search sessions even convert lower at 1-5 events); standardised by products-viewed buckets it stays ~4.4x (3.7x when weighted to the search-session mix). Whole-session engagement includes activity after the search or purchase, so no such control makes the lift causal.</li>
+<li>G11: Clicks concentrate on the top results: counting the first clicked result per search, position 1 gets ~4.3k clicks, roughly double position 2 (~2.4k); counting every click gives ~7.4k vs ~4.6k. Top positions also get more exposure, so this is not purely an effect of rank.</li>
+<li>G12: About 14% of sessions in the search file (7.5k of 55k) do not appear in the browsing file, so joining the two files loses some searches.</li>
+<li>G13: Add-to-cart per product view falls at every price step: ~10.9% in price bucket 1 vs ~1.75% in bucket 10; purchases per view fall overall from ~2.4% to ~0.3% (not strictly: bucket 6 is slightly above bucket 5). These are event ratios per detail view; per viewed session-product pair with a later action the rates are ~11.3% to ~1.7% (add) and ~1.8% to ~0.26% (purchase). Purchases per add show no price trend (15-24% in every bucket), so the price gradient is in view-to-add, not in add-to-purchase.</li>
+<li>G14: Despite converting worst, expensive products get most of the attention: price buckets 8-10 receive ~63% of all product detail views (every bucket has a similar number of SKUs, so this is not a catalog-size effect).</li>
+<li>G15: Demand is long-tailed: the top 1% of viewed products get ~22% of detail views and the top 10% get ~64% (about 20% / 62% when counted per session-product pair).</li>
+<li>G16: Popular products convert worse per view: the top 10% of products by views get ~2.9 adds and ~0.6 purchases per 100 views vs ~4.3 and ~0.8 for the rest. But they are also more expensive (mean price bucket ~8.1 vs ~5.4). Within a price group the gap almost disappears (buckets 8-10: ~2.3% vs ~2.4% add per view), and weighted to the same price mix both groups get ~3.4 adds per 100 views. The raw gap is a price-mix effect.</li>
+<li>G17: Catalog metadata is incomplete: ~52% of catalog rows have no price bucket, and so do ~16% of the SKU ids in browsing events, but almost all of those occur only in remove events (99.9% of removes lack a price). Two purchase-only SKU ids make up ~10% of purchase events without a price. Only 12 of 25,236 viewed products (0.05%), ~0.01% of product views and ~0.1% of add-to-carts lack a price, so price analyses of viewed products are effectively complete. Reading: the two purchase-only ids are likely non-product line items.</li>
+</ul>
+<h1>Task the agent was given</h1>
+<p><em>⟨the task prompt from Appendix A⟩</em></p>
+<h1>Output to grade</h1>
+<p><em>⟨the agent's report.md, as written⟩</em></p></div>
+</main></body></html>

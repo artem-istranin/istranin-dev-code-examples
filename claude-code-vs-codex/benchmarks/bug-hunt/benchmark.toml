@@ -1,0 +1,37 @@
+# Bug hunt: review and test-cover part of a real, large library in which bugs were seeded.
+# The library is pinned below; the bugs are versioned patches in bugs/ (see bugs/README.md).
+# Before any run: `agent-eval probe bug-hunt` checks that the agent models don't know this code by heart.
+
+kind = "code"  # the agent tests a real library; its tests are run (see src/agent_eval/benchmark.py)
+title = "Finding seeded bugs in a real library by review and testing"
+short_title = "Bug hunt"
+description = "the SQL optimizer of sqlglot, an 88k-line Python library, with bugs seeded in code written after the models' training cutoff; the agent reviews three optimizer modules and writes tests, and each test suite is scored by which bugs it catches"
+citation = "T. Mao et al. sqlglot: a no-dependency SQL parser, transpiler, optimizer and engine. https://github.com/tobymao/sqlglot (MIT licence)."
+
+prompt = "task.md"
+time_limit_min = 45
+
+[target]
+name = "sqlglot"
+repo = "https://github.com/tobymao/sqlglot.git"
+docs = "https://sqlglot.com/sqlglot.html"  # linked from the report
+commit = "2359d11a233680ae9e9b7f8162377fe90ff99af6"  # main on 2026-11-16
+package = "sqlglot"
+modules = [
+    "sqlglot/optimizer/qualify_columns.py",
+    "sqlglot/optimizer/pushdown_projections.py",
+    "sqlglot/optimizer/merge_subqueries.py",
+]
+cutoff = "2026-07-01"       # after both models' training data cutoffs; bugs go only in lines newer than this
+model_cutoffs = { claude = "June 2026", codex = "April 2026" }  # Opus 5.5 and gpt-6-astra, as published by the vendors
+known_since = "2024-01-01"  # "old" library code for the memorization probe
+explain = "modules.md"     # what the reviewed modules do, in plain words (shown in the report)
+bugs = "bugs/all.patch"     # all seeded bugs; the agent gets the pinned commit with this applied
+
+[sandbox]
+network = "model-apis"      # no internet except the agents' own APIs: no pip/git download of upstream
+strip = ["CHANGELOG.md"]    # lists upstream's fixes
+
+[output]
+report = "REVIEW.md"
+tests = "tests/agent"   # the agent's tests: what gets scored

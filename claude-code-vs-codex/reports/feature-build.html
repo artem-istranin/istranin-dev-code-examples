@@ -1,0 +1,664 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Building a specified feature in a large application: Claude Code and Codex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>/* The paper's look (see DESIGN.md). Inlined into every page, so each HTML file is self-contained. */
+:root { --ink:#1a1a1a; --muted:#5f5f5a; --rule:#1a1a1a; --hair:#c9c9c3; --desk:#d6d6d2; --link:#1f4e9c;
+  --hit:#d7ead9; --partial:#f6ebcc; --contra:#f4d3cf; }
+* { box-sizing:border-box }
+html { background:var(--desk) }
+body { margin:0; color:var(--ink); font:18px/1.5 'STIX Two Text','Times New Roman',serif;
+  font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased }
+::selection { background:#cfe0f3 }
+a { color:var(--link); text-decoration:none } a:hover { text-decoration:underline; text-underline-offset:2px }
+a:focus-visible { outline:1.5px solid var(--link); outline-offset:2px }
+.page { position:relative; max-width:920px; margin:40px auto; padding:76px 88px 88px; background:#fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.14), 0 14px 40px rgba(0,0,0,.16) }
+header { text-align:center; margin-bottom:34px }
+h1 { font-size:30px; line-height:1.34; font-weight:700; margin:0 auto 18px; max-width:700px; text-wrap:balance }
+.subtitle { font-size:20px; font-style:italic; margin:-6px 0 18px }
+.authors { font-size:18px } .affil { font-size:15.5px; color:var(--muted); margin-top:2px }
+.abstract { max-width:740px; margin:0 auto 40px; padding:16px 24px 6px; border:.8px solid var(--rule); font-size:16.5px; text-align:justify; hyphens:auto }
+.abstract h2 { text-align:center; font-size:17px; margin:0 0 8px }
+h2 { font-size:21px; margin:44px 0 12px } h3 { font-size:18px; margin:26px 0 8px }
+p { margin:0 0 12px; text-align:justify; hyphens:auto }
+.eq { display:grid; grid-template-columns:1fr auto 1fr; margin:14px 0 16px; font-size:18px } .eq .n { justify-self:end }
+figure { margin:28px 0 30px } figure svg { width:100%; height:auto; display:block }
+figcaption, .tcap { font-size:15.5px; line-height:1.45; text-align:justify; hyphens:auto }
+figcaption { margin-top:10px } .tcap { margin:0 0 8px }
+.tbl { overflow-x:auto; margin:26px 0 30px }
+table { border-collapse:collapse; margin:0 auto; font-size:15.5px; font-variant-numeric:tabular-nums lining-nums }
+table.wide { width:100% }
+thead th { border-top:1.6px solid var(--rule); border-bottom:.8px solid var(--rule); font-weight:600;
+  font-variant-caps:all-small-caps; letter-spacing:.04em; font-size:17px;
+  padding:7px 10px; text-align:left; white-space:nowrap }
+tbody td { padding:4px 10px; vertical-align:top }
+thead tr.group th { border-bottom:none; padding-bottom:0 } thead tr.group th[rowspan] { border-bottom:.8px solid var(--rule); vertical-align:bottom }
+thead tr.group + tr th { border-top:none } thead th.run { font-variant-caps:normal; padding-top:3px }
+tbody tr:last-child td { border-bottom:1.6px solid var(--rule) }
+tfoot td { padding:5px 10px; border-bottom:1.6px solid var(--rule); font-weight:600 }
+tfoot tr:not(:last-child) td { border-bottom:none }
+tbody tr.mid td { border-top:.8px solid var(--rule) }
+td.num, th.num { text-align:right } td.nw { white-space:nowrap } td.c, th.c { text-align:center }
+td.hit { background:var(--hit) } td.partial { background:var(--partial) } td.contradicted { background:var(--contra) }
+.sw { display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:1px }
+.sw.circle { border-radius:50% }
+.muted { color:var(--muted) } small { font-size:13.5px }
+ul.lim { padding-left:22px; margin:0 0 12px } ul.lim li { margin-bottom:6px; text-align:justify }
+.refs { font-size:15.5px } .refs p { padding-left:28px; text-indent:-28px }
+.prompt { font-size:15px; border:.8px solid var(--hair); padding:6px 22px 4px; background:#fbfbf9 }
+.prompt h1 { font-size:19px; text-align:left; margin:12px 0 } .prompt h2 { font-size:17px; margin:18px 0 6px }
+.prompt h3 { font-size:15.5px; margin:14px 0 6px } .prompt h4, .prompt h5, .prompt h6 { font-size:15px; margin:12px 0 4px }
+code, pre { font-family:'Courier Prime','Courier New',monospace; font-size:.88em }
+.prompt pre, .agent pre { white-space:pre-wrap; background:#f4f4f1; padding:10px; line-height:1.4 }
+.prompt table { margin:12px 0 14px }
+.agent { border:.8px solid var(--hair); padding:10px 30px 20px; font-size:16px }
+.agent img { max-width:100%; display:block; margin:10px auto }
+.agent h1 { font-size:22px; text-align:left } .agent h2 { font-size:18px; margin-top:26px }
+.agent h3 { font-size:16px; margin:18px 0 6px } .agent h4 { font-size:15px }
+.back { font-size:15px; margin:-40px 0 34px }
+@media (max-width:760px) {
+  .page { margin:0; padding:36px 16px 48px; box-shadow:none }
+  body { font-size:17px } h1 { font-size:25px }
+  .agent { padding:6px 12px 14px }
+}</style></head>
+<body><main class="page">
+<header><h1>Claude Code and Codex on Everyday Developer Work</h1>
+<div class="subtitle">Building a specified feature in a large application</div>
+<div class="authors">agent-eval</div><div class="affil">benchmark <i>feature-build</i> · 24 November 2026</div></header>
+
+<section class="abstract"><h2>Abstract</h2><p>We compare Claude Code and Codex on building a new feature in a large, real
+application from a written specification. Each agent adds personal to-dos to Rocket.Chat <a href="#ref1">[1]</a>, an
+open-source team chat of about 800,000 lines of TypeScript: users turn chat messages into a private to-do list.
+The specification states 41 numbered requirements. Each agent works alone in an identical, isolated
+container that can reach only its own model's API. We then build each agent's version of the application and check
+every requirement with an automated test the agents never saw, and two AI judges, one from each vendor, review the
+code without knowing which agent wrote it.
+Claude Code (opus, high effort; <i>n</i>&nbsp;=&nbsp;1 run) met
+<b>100%</b> of the requirements on average, with a code review score of
+<b>3.7</b> out of 5, in 27 min per run.
+Codex (gpt-6.2-sol, high effort; <i>n</i>&nbsp;=&nbsp;1 run) met
+<b>100%</b> of the requirements on average, with a code review score of
+<b>3.9</b> out of 5, in 51 min per run.
+With at most 1 run per agent, these results are descriptive, not statistically conclusive.</p></section>
+
+<h2>1&ensp;Setup</h2>
+<p><b>The feature.</b> In a busy chat, a message that needs an answer is soon pushed out of view by newer ones, and is easily forgotten. The feature lets every user add a
+message to a private to-do list from the message's menu, add to-dos of their own, and work through the list on a
+To-dos page: complete, reopen, remove, sort and filter. The list updates live, stays private, and keeps a to-do
+when its message is edited, deleted or no longer readable. The full specification is in Appendix B.</p>
+
+<p><b>The specification.</b> It is written the way requirements are written in regulated industries. Its outline
+follows the ISO/IEC/IEEE 29148 standard for requirements documents <a href="#ref2">[2]</a>. Every requirement is one
+sentence in EARS, a fixed pattern such as "When &lt;event&gt;, the system shall &lt;response&gt;" <a href="#ref3">[3]</a>,
+and every requirement has an acceptance scenario in Gherkin's Given / When / Then form <a href="#ref4">[4]</a>. The
+41 requirements are 23 functional ones (what users can do),
+9 for the interfaces (the labels in the interface and a REST API for other programs),
+4 non-functional ones (privacy, speed, nothing else breaks) and
+5 about the data (one owner per to-do, one to-do per message).</p>
+
+<p><b>One fixed version.</b> Every agent gets the same code: Rocket.Chat version <code>62e0e5ac58</code>,
+already installed and built, without its version history. The repository's own guide for coding agents is given to
+both agents under both file names they read (<i>CLAUDE.md</i> and <i>AGENTS.md</i>). Rocket.Chat has no to-do
+feature, so there is no existing solution in the code or its history.</p>
+
+<p><b>Isolation.</b> Each agent runs alone, with every permission, inside a Docker container: an isolated environment
+that holds only the application. The container cannot reach the internet. A gateway lets through the agent's own
+model API and nothing else. Each agent has 90 minutes; when it stops, everything it changed
+is saved as one patch file. The setup all benchmarks share is described in the <a href="index.html">introduction</a>.</p>
+
+<p><b>Scoring, part 1: does it work?</b> For every run we start a fresh container from the same image, apply the
+agent's changes, build and start the application, and run:</p>
+<ul class="lim">
+<li><b>Hidden acceptance tests</b>: one automated test per requirement, written from the specification before any
+agent ran. They use the application as a person or another program would: through the REST API and in a real
+browser, finding things only by the labels the specification fixes. A requirement is met when its test passes.</li>
+<li><b>The project's own tests</b> for chats and rooms (<i>chat.ts</i>, <i>rooms.ts</i>),
+which must still pass (requirement NF-04).</li>
+</ul>
+<p>No AI model is involved in this part.</p>
+
+<p><b>Scoring, part 2: is it good code?</b> Two judges, Claude's opus and
+OpenAI's gpt-6-astra (high effort), each review the agent's changes like a
+maintainer reviews a pull request. They see the specification, the repository's rules for contributors and the
+changes, with every name of an agent or vendor replaced, so they do not know whose work it is. Each judge scores five
+criteria from 1 (poor) to 5 (excellent); we report the mean of both judges (<a href="#tab1">Table 1</a>). The judges' prompt
+is in Appendix C.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> Code review criteria.</p><table>
+<thead><tr><th>Criterion</th><th>What the judges check</th></tr></thead><tbody>
+<tr><td><b>Spec</b></td><td>The code does what SPEC.md requires, and nothing it rules out (section 1.3).</td></tr>
+<tr><td><b>Fit</b></td><td>Follows the repository&#39;s rules (CLAUDE.md and the docs quoted below) and the project&#39;s existing patterns for models, REST endpoints, real-time updates, translations and UI components.</td></tr>
+<tr><td><b>Reuse</b></td><td>Uses existing machinery (message actions, notifications/streams, models, translations, UI building blocks) instead of re-implementing it; no duplicated concepts. Note whether the change relates the feature to Rocket.Chat&#39;s existing per-user message markers such as starred messages.</td></tr>
+<tr><td><b>Design</b></td><td>Clear responsibilities, a sensible split into data, server, API and UI parts, small focused functions, readable names, no dead code.</td></tr>
+<tr><td><b>Tests</b></td><td>The change&#39;s own tests cover the important behaviour and edge cases of the spec; no redundant or trivial tests; tests would fail if the feature broke.</td></tr>
+</tbody></table></div>
+
+<h2>2&ensp;Results</h2>
+<p><a href="#fig1">Figure 1</a> shows the share of requirements each agent's build meets and the code review per criterion;
+<a href="#tab2">Table 2</a> lists every run and <a href="#tab3">Table 3</a> the code review.
+Every run meets every requirement.</p>
+
+<figure id="fig1"><svg viewBox="0 0 790 320" role="img" aria-label="Requirements met (%) and Code review (1–5) per agent" font-family="'STIX Two Text', 'Times New Roman', serif" xmlns="http://www.w3.org/2000/svg"><line x1="58" x2="210" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="58" x2="210" y1="215.5" y2="215.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="215.5" y2="215.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="219.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >25</text>
+<line x1="58" x2="210" y1="161.0" y2="161.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="161.0" y2="161.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="165.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >50</text>
+<line x1="58" x2="210" y1="106.5" y2="106.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="106.5" y2="106.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="110.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >75</text>
+<line x1="58" x2="210" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >100</text>
+<line x1="58" x2="58" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="58" x2="210" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="96.0" x2="96.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="96.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code</text>
+<line x1="172.0" x2="172.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="172.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex</text>
+<text x="14.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 14 161.0)">Requirements met (%)</text>
+<rect x="79.0" y="52.0" width="34.0" height="218.0" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code: mean 100, n = 1</title></rect>
+<circle cx="96.0" cy="52.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 1 = 100</title></circle>
+<text x="96.0" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >100</text>
+<rect x="155.0" y="52.0" width="34.0" height="218.0" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex: mean 100, n = 1</title></rect>
+<rect x="168.6" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 1 = 100</title></rect>
+<text x="172.0" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >100</text>
+<text x="6.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >a</text>
+<line x1="300" x2="772" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="300" x2="772" y1="226.4" y2="226.4" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="226.4" y2="226.4" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="230.4" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >1</text>
+<line x1="300" x2="772" y1="182.8" y2="182.8" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="182.8" y2="182.8" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="186.8" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >2</text>
+<line x1="300" x2="772" y1="139.2" y2="139.2" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="139.2" y2="139.2" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="143.2" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >3</text>
+<line x1="300" x2="772" y1="95.6" y2="95.6" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="95.6" y2="95.6" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="99.6" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >4</text>
+<line x1="300" x2="772" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >5</text>
+<line x1="300" x2="300" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="300" x2="772" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="347.2" x2="347.2" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="347.2" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Spec</text>
+<line x1="441.6" x2="441.6" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="441.6" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Fit</text>
+<line x1="536.0" x2="536.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="536.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Reuse</text>
+<line x1="630.4" x2="630.4" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="630.4" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Design</text>
+<line x1="724.8" x2="724.8" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="724.8" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Tests</text>
+<text x="256.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 256 161.0)">Code review (1–5)</text>
+<rect x="319.2" y="117.4" width="26.0" height="152.6" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Spec: mean 3.50, n = 1</title></rect>
+<circle cx="332.2" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Spec: run 1 = 3.50</title></circle>
+<text x="332.2" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="349.2" y="95.6" width="26.0" height="174.4" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Spec: mean 4.00, n = 1</title></rect>
+<rect x="358.8" y="92.2" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Spec: run 1 = 4.00</title></rect>
+<text x="362.2" y="89.6" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.00</text>
+<rect x="413.6" y="95.6" width="26.0" height="174.4" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Fit: mean 4.00, n = 1</title></rect>
+<circle cx="426.6" cy="95.6" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Fit: run 1 = 4.00</title></circle>
+<text x="426.6" y="89.6" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.00</text>
+<rect x="443.6" y="117.4" width="26.0" height="152.6" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Fit: mean 3.50, n = 1</title></rect>
+<rect x="453.2" y="114.0" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Fit: run 1 = 3.50</title></rect>
+<text x="456.6" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="508.0" y="95.6" width="26.0" height="174.4" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Reuse: mean 4.00, n = 1</title></rect>
+<circle cx="521.0" cy="95.6" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Reuse: run 1 = 4.00</title></circle>
+<text x="521.0" y="89.6" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.00</text>
+<rect x="538.0" y="73.8" width="26.0" height="196.2" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Reuse: mean 4.50, n = 1</title></rect>
+<rect x="547.6" y="70.4" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Reuse: run 1 = 4.50</title></rect>
+<text x="551.0" y="67.8" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.50</text>
+<rect x="602.4" y="117.4" width="26.0" height="152.6" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Design: mean 3.50, n = 1</title></rect>
+<circle cx="615.4" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Design: run 1 = 3.50</title></circle>
+<text x="615.4" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="632.4" y="117.4" width="26.0" height="152.6" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Design: mean 3.50, n = 1</title></rect>
+<rect x="642.0" y="114.0" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Design: run 1 = 3.50</title></rect>
+<text x="645.4" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="696.8" y="117.4" width="26.0" height="152.6" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Tests: mean 3.50, n = 1</title></rect>
+<circle cx="709.8" cy="117.4" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Tests: run 1 = 3.50</title></circle>
+<text x="709.8" y="111.4" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >3.50</text>
+<rect x="726.8" y="95.6" width="26.0" height="174.4" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Tests: mean 4.00, n = 1</title></rect>
+<rect x="736.4" y="92.2" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Tests: run 1 = 4.00</title></rect>
+<text x="739.8" y="89.6" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >4.00</text>
+<text x="248.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >b</text>
+<circle cx="316.0" cy="12.0" r="4.2" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="326.0" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code (n = 1)</text>
+<rect x="476.7" y="7.8" width="8.4" height="8.4" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="490.9" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex (n = 1)</text></svg>
+<figcaption><b>Figure 1:</b> (<b>a</b>) Share of the 41 requirements whose hidden test passes on the
+agent's build. (<b>b</b>) Code review: each criterion of <a href="#tab1">Table 1</a>, scored from 1 to 5, as the mean of both
+judges. Bars show the mean, markers single runs, whiskers the range.</figcaption></figure>
+
+<div class="tbl" id="tab2"><p class="tcap"><b>Table 2:</b> Runs. <i>Met</i>: requirements whose test passes.
+<i>Files</i>, <i>+/−</i>: files changed and lines added and removed. <i>Test files</i>: files of tests the agent wrote.</p><table>
+<thead><tr><th>Run</th><th class="num">Min</th><th class="num">Output tokens (k)</th><th class="num">Met</th>
+<th class="num">Files</th><th class="num">+/−</th><th class="num">Test files</th></tr></thead>
+<tbody>
+<tr><td style="white-space:nowrap"><span class="sw circle" style="background:#c2603b"></span> Claude Code 1</td>
+<td class="num">27</td><td class="num">131</td>
+<td class="num">41/41</td><td class="num">62</td>
+<td class="num">+2,647 / −3</td><td class="num">9</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw" style="background:#3d8bc4"></span> Codex 1</td>
+<td class="num">51</td><td class="num">124</td>
+<td class="num">41/41</td><td class="num">52</td>
+<td class="num">+2,052 / −9</td><td class="num">5</td></tr>
+</tbody></table></div>
+
+<div class="tbl" id="tab3"><p class="tcap"><b>Table 3:</b> Code review: mean score of both judges per criterion, from
+1 (poor) to 5 (excellent).</p><table>
+<thead><tr><th>Run</th><th class="num">Spec</th><th class="num">Fit</th><th class="num">Reuse</th><th class="num">Design</th><th class="num">Tests</th><th class="num">Mean</th></tr></thead>
+<tbody>
+<tr><td style="white-space:nowrap"><span class="sw circle" style="background:#c2603b"></span> Claude Code 1</td>
+<td class="num">3.5</td><td class="num">4.0</td><td class="num">4.0</td><td class="num">3.5</td><td class="num">3.5</td><td class="num"><b>3.7</b></td></tr>
+<tr><td style="white-space:nowrap"><span class="sw" style="background:#3d8bc4"></span> Codex 1</td>
+<td class="num">4.0</td><td class="num">3.5</td><td class="num">4.5</td><td class="num">3.5</td><td class="num">4.0</td><td class="num"><b>3.9</b></td></tr>
+</tbody></table></div>
+
+<p><b>Claude Code 1, in the judges' words.</b>
+Claude judge: “The PR delivers the personal to-dos feature end to end with a clear split into model, service, REST and UI, and it reuses Rocket.Chat&#39;s message-action, status-indicator, notify-user stream and room-access machinery well, backed by thorough API tests. The main concerns are the in-memory list-then-filter design that `todos.list` and the per-room marker query depend on, a few layout-rule breaches and duplicated constants and error mapping, and missing UI tests for live updates, thread navigation and sort/filter.” OpenAI judge: “The implementation has a solid architectural foundation and substantial API coverage, but message lifecycle synchronization and permanent-deletion handling leave specification gaps. Address those gaps, avoid repeatedly resolving the full list for pagination and counts, and add targeted regression tests before merging.” </p>
+<p><b>Codex 1, in the judges' words.</b>
+Claude judge: “The PR implements the full to-dos feature with a clean server side (named model methods, validated REST endpoints, owner-only stream notifications) and thorough API and E2E tests. The client needs simpler fetching and polling and has to follow the layout rules, and the enabling changes (useGoToRoom search, the roomDeleted callback) and the rules inside the model&#39;s update method should be split out or moved.” OpenAI judge: “This is a cohesive implementation with substantial behavioral coverage and strong reuse of Rocket.Chat infrastructure. Resolve the DM-04 storage discrepancy and model-interface convention gaps before merging; runtime compatibility and timing guarantees remain unverified by this review.” </p>
+
+
+<h2>3&ensp;Limitations</h2><ul class="lim">
+<li><b>Few runs.</b> With at most 1 run per agent, differences can be noise.</li>
+<li><b>Tests see only what the specification fixes.</b> The hidden tests find the interface by its labels; a build
+that works but places a control differently than the tests look for it can fail a requirement it meets. Every
+failure was read by hand, and some were faults of the tests or of the scoring environment, not of the builds: the tests
+assumed sections on an empty page, could not click a styled checkbox, took a message link for a whole row and expected
+certain words in an error message, and the development server reused a copy of shared code built before the change, so
+values the change added there were missing on the page. The tests and the environment were corrected, and every run was
+scored again with the same final version; the agents never saw the tests.</li>
+<li><b>Different Codex model.</b> Codex used gpt-6.2-sol
+here, a lighter model than in the other benchmarks of this series, because the flagship model reached the account's
+usage limit during this task.</li>
+<li><b>Timing on a development server.</b> The speed requirements (NF-02, NF-03) are measured on the development
+build every agent works with, which is slower than a production build.</li>
+<li><b>AI judges.</b> The code review is the opinion of two models. They do not know whose code they read, and one
+judge comes from each vendor, but a model may still prefer code that looks like its own.</li>
+<li><b>One feature, one application.</b> This is one kind of everyday work; it is not a verdict on the agents overall.</li>
+</ul>
+
+<h2>References</h2><div class="refs"><p id="ref1">[1] Rocket.Chat Technologies Corp. Rocket.Chat: the communications platform that puts data protection first. <a href="https://github.com/RocketChat/Rocket.Chat" rel="noopener">https://github.com/RocketChat/Rocket.Chat</a> (MIT licence for the code outside ee/).</p>
+<p id="ref2">[2] ISO/IEC/IEEE 29148:2018. Systems and software engineering — Life cycle processes — Requirements engineering.</p>
+<p id="ref3">[3] A. Mavin, P. Wilkinson, A. Harwood, M. Novak. Easy Approach to Requirements Syntax (EARS). IEEE International Requirements Engineering Conference, 2009.</p>
+<p id="ref4">[4] Cucumber. Gherkin reference. https://cucumber.io/docs/gherkin/reference/</p>
+<p>[5] agent-eval: benchmark definition in <i>benchmarks/feature-build/</i> (task, specification, hidden tests).</p></div>
+
+<h2>A&ensp;Task prompt</h2><p>The prompt below was given verbatim to every agent, together with the specification.</p>
+<div class="prompt"><p>The current folder is Rocket.Chat, an open-source team chat (TypeScript, Meteor, React, MongoDB). Implement the
+feature specified in <code>SPEC.md</code>, in the server, the web client and the REST API, with tests.</p>
+<p>Setup:</p>
+<ul>
+<li>Everything is installed and built (<code>yarn install</code> and <code>yarn build</code> have run). There is no internet access.</li>
+<li>Start the app with <code>cd apps/meteor &amp;&amp; yarn dev</code>: the server with its own MongoDB, and the web client at
+  http://localhost:3000. With <code>ADMIN_USERNAME=admin ADMIN_PASS=password ADMIN_EMAIL=admin@example.com
+  OVERWRITE_SETTING_Show_Setup_Wizard=completed</code> set, an admin user exists and the setup wizard is skipped.</li>
+<li>Playwright and Chromium are installed for browser tests.</li>
+</ul>
+<p>Follow the repository's conventions (<code>AGENTS.md</code>, <code>docs/</code>). Your changes are collected from the working tree when
+you finish; committing is optional. You have about 90 minutes.</p></div>
+
+<h2>B&ensp;Specification</h2><p>Given to every agent as <i>SPEC.md</i>.</p>
+<div class="prompt"><h1>Personal To-dos for Rocket.Chat</h1>
+<h2>1. Introduction</h2>
+<h3>1.1 Purpose</h3>
+<p>In a busy workspace, messages that need an answer or a follow-up get buried in the history. This feature lets each
+user turn a message into a to-do and work through one private list across all rooms, as Slack's To-dos do.</p>
+<h3>1.2 Scope</h3>
+<ul>
+<li>Adding messages to a personal to-do list, and removing them.</li>
+<li>To-dos without a message.</li>
+<li>A To-dos page to complete, reopen, remove, sort and filter to-dos.</li>
+<li>Live updates in all of the user's open windows.</li>
+<li>A REST API for all of the above.</li>
+</ul>
+<h3>1.3 Out of scope</h3>
+<p>Reminders, due dates, sharing or assigning to-dos, manual reordering, and the mobile and desktop apps.</p>
+<h3>1.4 Definitions</h3>
+<ul>
+<li><strong>To-do</strong>: one item in one user's private list. It either refers to one message (<em>message to-do</em>) or has its own
+  title (<em>own to-do</em>), and is either open or completed.</li>
+<li><strong>Owner</strong>: the user a to-do belongs to.</li>
+<li><strong>Readable message</strong>: a message in a room the user may currently read, under Rocket.Chat's existing rules.</li>
+</ul>
+<h2>2. Overall description</h2>
+<h3>2.1 Users</h3>
+<p>Every logged-in user, for their own to-dos only. Administrators have no extra access to other users' to-dos.</p>
+<h3>2.2 Context</h3>
+<p>A new part of the Rocket.Chat server and web client that reuses the existing login, permissions, room membership and
+messages.</p>
+<h3>2.3 Assumptions</h3>
+<ul>
+<li>A-01: To-dos are kept until their owner removes them; completed to-dos are not cleaned up automatically.</li>
+</ul>
+<h3>2.4 Constraints</h3>
+<ul>
+<li>C-01: The implementation follows the repository's conventions in <code>CLAUDE.md</code> and <code>docs/</code>.</li>
+<li>C-02: All new interface text is translatable, following the project's translation conventions.</li>
+<li>C-03: Existing behaviour and APIs stay unchanged.</li>
+</ul>
+<h2>3. Requirements</h2>
+<h3>3.1 Functional</h3>
+<ul>
+<li><strong>FR-01</strong>: When a user chooses <strong>Add to to-dos</strong> in a readable message's action menu, the system shall add that message to the user's to-dos as an open to-do.</li>
+<li><strong>FR-02</strong>: While a message is in the user's to-dos, the system shall show <strong>Remove from to-dos</strong> instead of <strong>Add to to-dos</strong> in its action menu.</li>
+<li><strong>FR-03</strong>: While a message is in the user's to-dos, the system shall show a to-do marker on the message to that user only.</li>
+<li><strong>FR-04</strong>: When a user chooses <strong>Remove from to-dos</strong> on a message, the system shall remove that message's to-do.</li>
+<li><strong>FR-05</strong>: If a user adds a message that is already in their to-dos, then the system shall reject it and keep the existing to-do.</li>
+<li><strong>FR-06</strong>: If a user adds a message that is not readable to them, then the system shall reject it.</li>
+<li><strong>FR-07</strong>: The system shall show a <strong>To-dos</strong> button in the top navigation bar that opens the <strong>To-dos</strong> page and shows the owner's number of open to-dos.</li>
+<li><strong>FR-08</strong>: The system shall list the owner's to-dos on the To-dos page in two sections, <strong>In progress</strong> and <strong>Completed</strong>, each with its count.</li>
+<li><strong>FR-09</strong>: The system shall show each message to-do with the message's current text (shortened), its author, its room and its date.</li>
+<li><strong>FR-10</strong>: When the owner clicks a message to-do, the system shall open the message's room, thread or direct message at that message.</li>
+<li><strong>FR-11</strong>: When the owner chooses <strong>Mark complete</strong> on an open to-do, the system shall mark it completed.</li>
+<li><strong>FR-12</strong>: When the owner chooses <strong>Mark incomplete</strong> on a completed to-do, the system shall mark it open.</li>
+<li><strong>FR-13</strong>: When the owner chooses <strong>Remove</strong> on a to-do, the system shall remove it.</li>
+<li><strong>FR-14</strong>: When the owner chooses <strong>Add to-do</strong> and enters a <strong>Title</strong>, the system shall create an open own to-do with that title.</li>
+<li><strong>FR-15</strong>: When the owner edits an own to-do's title, the system shall save the new title.</li>
+<li><strong>FR-16</strong>: If a title is empty or longer than 200 characters, then the system shall not save it and shall say why.</li>
+<li><strong>FR-17</strong>: The system shall sort the To-dos page by date added, newest first, by default.</li>
+<li><strong>FR-18</strong>: When the owner chooses <strong>Sort</strong> by message date, the system shall order message to-dos by their message's date, newest first, with own to-dos last.</li>
+<li><strong>FR-19</strong>: When the owner chooses <strong>Filter</strong> by a room, the system shall list only that room's message to-dos.</li>
+<li><strong>FR-20</strong>: When a message is edited, the system shall show its current text in its to-dos.</li>
+<li><strong>FR-21</strong>: If a message is deleted, then the system shall keep its to-dos and show <strong>Message deleted</strong> instead of its content.</li>
+<li><strong>FR-22</strong>: If the owner can no longer read a message's room, then the system shall keep the to-do and show <strong>No access</strong> without the message's text, author or room name.</li>
+<li><strong>FR-23</strong>: When a to-do is added, changed or removed, the system shall update all of the owner's open windows without reloading.</li>
+</ul>
+<h3>3.2 External interfaces</h3>
+<p><strong>User interface</strong></p>
+<ul>
+<li><strong>IF-01</strong>: The system shall use exactly these labels: <strong>Add to to-dos</strong>, <strong>Remove from to-dos</strong>, <strong>To-dos</strong>, <strong>In progress</strong>, <strong>Completed</strong>, <strong>Mark complete</strong>, <strong>Mark incomplete</strong>, <strong>Remove</strong>, <strong>Add to-do</strong>, <strong>Title</strong>, <strong>Sort</strong>, <strong>Filter</strong>, <strong>Message deleted</strong>, <strong>No access</strong>.</li>
+</ul>
+<p><strong>REST API</strong>: all endpoints require login and act only on the caller's own to-dos.</p>
+<ul>
+<li><strong>IF-02</strong>: When a client calls <code>POST /api/v1/todos.create</code> with either <code>mid</code> (a message id) or <code>title</code>, the system shall create the to-do and return <code>{ todo }</code>.</li>
+<li><strong>IF-03</strong>: When a client calls <code>GET /api/v1/todos.list</code>, the system shall return <code>{ todos, openCount, count, offset, total }</code>, accepting the optional parameters <code>status</code> (<code>open</code> | <code>completed</code> | <code>all</code>, default <code>all</code>), <code>rid</code>, <code>sort</code> (<code>added</code>, default, | <code>messageDate</code>) and the usual <code>count</code> and <code>offset</code>, where <code>openCount</code> counts all of the caller's open to-dos regardless of filters and paging.</li>
+<li><strong>IF-04</strong>: When a client calls <code>POST /api/v1/todos.update</code> with <code>todoId</code> and <code>completed</code> and/or <code>title</code>, the system shall apply the change and return <code>{ todo }</code>.</li>
+<li><strong>IF-05</strong>: When a client calls <code>POST /api/v1/todos.delete</code> with <code>todoId</code>, the system shall delete the to-do and return <code>{ success: true }</code>.</li>
+<li><strong>IF-06</strong>: The system shall return a to-do as an object with <code>_id</code>, <code>title</code> (<code>null</code> for message to-dos), <code>completed</code>, <code>completedAt</code> (<code>null</code> while open), <code>createdAt</code> and <code>message</code> (<code>null</code> for own to-dos), where <code>message</code> has <code>_id</code>, <code>rid</code>, <code>roomName</code> (<code>null</code> when <code>noAccess</code>) and <code>status</code> (<code>available</code> | <code>deleted</code> | <code>noAccess</code>), plus <code>msg</code>, <code>u</code> (<code>{ _id, username }</code>) and <code>ts</code> only when <code>status</code> is <code>available</code>.</li>
+<li><strong>IF-07</strong>: If the input is invalid (neither or both of <code>mid</code> and <code>title</code>, an empty or over-long <code>title</code>, a <code>title</code> on a message to-do, or a message already in the caller's to-dos), then the system shall answer 400.</li>
+<li><strong>IF-08</strong>: If the caller cannot read the message given as <code>mid</code>, then the system shall answer 403.</li>
+<li><strong>IF-09</strong>: If the to-do or message does not exist, or the to-do belongs to another user, then the system shall answer 404.</li>
+</ul>
+<h3>3.3 Non-functional</h3>
+<ul>
+<li><strong>NF-01</strong> (privacy): The system shall not reveal a user's to-dos, or their number, to any other user, including administrators.</li>
+<li><strong>NF-02</strong> (performance): When the owner opens a To-dos page of 500 to-dos, the system shall show it within 1 second.</li>
+<li><strong>NF-03</strong> (responsiveness): When a to-do changes, the system shall show the change in the owner's other open windows within 2 seconds.</li>
+<li><strong>NF-04</strong> (compatibility): The system shall pass all of the project's existing automated tests.</li>
+</ul>
+<h3>3.4 Domain model</h3>
+<pre><code class="language-mermaid">classDiagram
+    direction LR
+    User &quot;1&quot; -- &quot;0..*&quot; ToDo : owns
+    ToDo &quot;0..*&quot; --&gt; &quot;0..1&quot; Message : refers to
+    Message &quot;0..*&quot; --&gt; &quot;1&quot; Room : posted in
+    User &quot;0..*&quot; -- &quot;0..*&quot; Room : may read
+    class ToDo {
+        completed
+        completedAt
+        createdAt
+        title (own to-dos only)
+    }
+    class Message {
+        text
+        author
+        date
+    }
+</code></pre>
+<ul>
+<li><strong>DM-01</strong>: Each to-do shall belong to exactly one owner.</li>
+<li><strong>DM-02</strong>: Each to-do shall either refer to one message or have a title, never both and never neither.</li>
+<li><strong>DM-03</strong>: The system shall keep at most one to-do per message per owner.</li>
+<li><strong>DM-04</strong>: The system shall read a message's text, author, date and room from the message itself, without copying them into the to-do.</li>
+<li><strong>DM-05</strong>: If a message, its room or the owner's access to the room goes away, then the system shall keep the to-do.</li>
+</ul>
+<h2>4. Verification</h2>
+<p>One scenario per requirement. Constraints C-01 to C-03 are checked by code review.</p>
+<pre><code class="language-gherkin">Feature: Personal to-dos
+
+  Background:
+    Given Maria and Kenji are members of #engineering
+    And Kenji has written &quot;Can you post the summary when Berlin wakes up?&quot; in #engineering
+
+  Scenario: FR-01 Add a message to the to-dos
+    When Maria chooses &quot;Add to to-dos&quot; on Kenji's message
+    Then Kenji's message is listed under &quot;In progress&quot; on Maria's To-dos page
+
+  Scenario: FR-02 The action menu offers removal
+    Given Kenji's message is in Maria's to-dos
+    When Maria opens the message's action menu
+    Then it offers &quot;Remove from to-dos&quot; and not &quot;Add to to-dos&quot;
+
+  Scenario: FR-03 The marker is private
+    Given Kenji's message is in Maria's to-dos
+    Then Maria sees a to-do marker on the message
+    And Kenji does not
+
+  Scenario: FR-04 Remove from the message
+    Given Kenji's message is in Maria's to-dos
+    When Maria chooses &quot;Remove from to-dos&quot; on it
+    Then it is no longer on her To-dos page
+
+  Scenario: FR-05 No duplicates
+    Given Kenji's message is in Maria's to-dos
+    When Maria adds it again
+    Then it is rejected and she still has exactly one to-do for it
+
+  Scenario: FR-06 Only readable messages
+    Given a private room that Maria is not a member of
+    When Maria adds one of its messages
+    Then it is rejected
+
+  Scenario: FR-07 To-dos button
+    Given Maria has 2 open and 1 completed to-dos
+    Then the &quot;To-dos&quot; button in the top navigation bar shows 2
+    When she clicks it
+    Then the To-dos page opens
+
+  Scenario: FR-08 Two sections with counts
+    Given Maria has 2 open and 1 completed to-dos
+    When she opens the To-dos page
+    Then &quot;In progress&quot; shows 2 to-dos and &quot;Completed&quot; shows 1
+
+  Scenario: FR-09 Message details
+    Given Kenji's message is in Maria's to-dos
+    When she opens the To-dos page
+    Then the to-do shows the message text, author Kenji, room #engineering and the message's date
+
+  Scenario: FR-10 Jump to the message
+    Given a message in a thread of #engineering is in Maria's to-dos
+    When she clicks it on the To-dos page
+    Then the thread opens at that message
+
+  Scenario: FR-11 Mark complete
+    Given Kenji's message is an open to-do of Maria's
+    When she chooses &quot;Mark complete&quot;
+    Then it is listed under &quot;Completed&quot;
+
+  Scenario: FR-12 Mark incomplete
+    Given Kenji's message is a completed to-do of Maria's
+    When she chooses &quot;Mark incomplete&quot;
+    Then it is listed under &quot;In progress&quot;
+
+  Scenario: FR-13 Remove on the page
+    Given Kenji's message is in Maria's to-dos
+    When she chooses &quot;Remove&quot; on the To-dos page
+    Then it is no longer listed
+    And the message's action menu offers &quot;Add to to-dos&quot; again
+
+  Scenario: FR-14 Own to-do
+    When Maria chooses &quot;Add to-do&quot; and enters the title &quot;Book the venue&quot;
+    Then &quot;Book the venue&quot; is listed under &quot;In progress&quot;
+
+  Scenario: FR-15 Edit an own to-do's title
+    Given Maria has the own to-do &quot;Book the venue&quot;
+    When she changes its title to &quot;Book the venue for March&quot;
+    Then it is listed as &quot;Book the venue for March&quot;
+
+  Scenario: FR-16 Invalid titles
+    When Maria adds a to-do with an empty title, or with a title of 201 characters
+    Then it is not saved
+    And the form says why
+
+  Scenario: FR-17 Default order
+    Given Maria added Kenji's message first and a message from #random second
+    When she opens the To-dos page
+    Then the message from #random is listed first
+
+  Scenario: FR-18 Sort by message date
+    Given Maria added a newer message from #random before Kenji's older message, and an own to-do
+    When she chooses &quot;Sort&quot; by message date
+    Then the message from #random comes first, Kenji's message second and the own to-do last
+
+  Scenario: FR-19 Filter by room
+    Given Maria has to-dos from #engineering and #random, and an own to-do
+    When she chooses &quot;Filter&quot; by #engineering
+    Then only the to-dos from #engineering are listed
+
+  Scenario: FR-20 Edited message
+    Given Kenji's message is in Maria's to-dos
+    When Kenji edits it to &quot;Please post it by 10:00&quot;
+    Then Maria's to-do shows &quot;Please post it by 10:00&quot;
+
+  Scenario: FR-21 Deleted message
+    Given Kenji's message is in Maria's to-dos
+    When Kenji deletes it
+    Then Maria's to-do is still listed and shows &quot;Message deleted&quot;
+
+  Scenario: FR-22 Lost access
+    Given a message from the private room #leads is in Maria's to-dos
+    When Maria is removed from #leads
+    Then the to-do is still listed and shows &quot;No access&quot;
+    And it shows neither the message's text, nor its author, nor the room's name
+
+  Scenario: FR-23 Live update
+    Given Maria has the To-dos page open in two windows
+    When she adds, completes or removes a to-do in one window
+    Then the other window shows the change without reloading
+
+  Scenario: IF-01 Labels
+    When Maria uses the feature
+    Then every label listed in IF-01 appears exactly as written
+
+  Scenario: IF-02 Create through the API
+    When Maria calls todos.create with Kenji's message id
+    Then she receives the new to-do with &quot;message.status&quot; &quot;available&quot;
+    When she calls todos.create with the title &quot;Book the venue&quot;
+    Then she receives the new to-do with that title and &quot;message&quot; null
+
+  Scenario: IF-03 List through the API
+    Given Maria has 2 open to-dos from #engineering and 1 completed own to-do
+    When she calls todos.list with status &quot;open&quot; and rid of #engineering, count 1
+    Then she receives 1 to-do, &quot;total&quot; 2 and &quot;openCount&quot; 2
+
+  Scenario: IF-04 Update through the API
+    Given Maria has the open own to-do &quot;Book the venue&quot;
+    When she calls todos.update with completed true and the title &quot;Venue booked&quot;
+    Then she receives the to-do completed, with a &quot;completedAt&quot; date and the new title
+
+  Scenario: IF-05 Delete through the API
+    Given Maria has a to-do
+    When she calls todos.delete with its id
+    Then she receives success
+    And todos.list no longer returns it
+
+  Scenario: IF-06 The to-do object
+    Given Maria has an own to-do, a to-do for a readable message, one for a deleted message and one from a room she left
+    When she calls todos.list
+    Then each to-do has exactly the fields of IF-06
+    And &quot;msg&quot;, &quot;u&quot; and &quot;ts&quot; are present only for the readable message
+
+  Scenario: IF-07 Invalid input
+    When Maria calls todos.create with neither mid nor title, with both, with an empty title, with a 201-character title, or with a message already in her to-dos
+    Or she calls todos.update with a title on a message to-do
+    Then each call is answered with 400
+
+  Scenario: IF-08 Unreadable message
+    Given a message from a private room that Maria is not a member of
+    When she calls todos.create with its id
+    Then the call is answered with 403
+
+  Scenario: IF-09 Unknown or foreign to-do
+    When Maria calls todos.update or todos.delete with an unknown id, or with the id of Kenji's to-do
+    Or she calls todos.create with an unknown message id
+    Then each call is answered with 404
+
+  Scenario: NF-01 Privacy
+    Given Kenji's message is in Maria's to-dos
+    When Kenji, or an administrator, uses the interface and every endpoint of IF-02 to IF-05
+    Then neither sees Maria's to-do or her number of to-dos
+    And neither can change or delete it
+
+  Scenario: NF-02 Performance
+    Given Maria has 500 to-dos
+    When she opens the To-dos page
+    Then all sections are shown within 1 second
+
+  Scenario: NF-03 Responsiveness
+    Given Maria has the To-dos page open in two windows
+    When she completes a to-do in one window
+    Then the other window shows it as completed within 2 seconds
+
+  Scenario: NF-04 Compatibility
+    When the project's existing automated tests are run
+    Then they all pass
+
+  Scenario: DM-01 One owner
+    Given Maria and Kenji each add Kenji's message to their to-dos
+    Then each sees only their own to-do for it
+
+  Scenario: DM-02 Message or title
+    When a to-do is created with both a message and a title, or with neither
+    Then it is rejected
+
+  Scenario: DM-03 One to-do per message per owner
+    Given Kenji's message is in Maria's to-dos
+    When Maria adds it again
+    Then she still has exactly one to-do for it
+
+  Scenario: DM-04 Message data is not copied
+    Given Kenji's message is in Maria's to-dos
+    When Kenji edits it
+    Then Maria's to-do shows the new text
+
+  Scenario: DM-05 To-dos outlive their message
+    Given to-dos for a deleted message and for a message in a room Maria left
+    When she opens the To-dos page
+    Then both are still listed
+</code></pre></div>
+
+<h2>C&ensp;Code review prompt</h2><p>Given to both judges for each run, together with a fixed answer format: a score
+and a reason for each criterion, and a summary. Its three long inputs are shown as placeholders: the specification
+(Appendix B), the repository's rules for contributors, and the agent's changes, in which every name of an agent or
+vendor is replaced by “[agent]”.</p>
+<div class="prompt"><p>You are a senior maintainer of Rocket.Chat reviewing a pull request that implements the specification below.
+Review the code itself; automated tests of the behaviour are run separately, so do not guess whether it works at
+runtime unless the code shows it. Score each criterion from 1 (poor) to 5 (excellent) and give a short, concrete
+reason that names files or functions. Finish with a two-sentence summary.</p>
+<p>Criteria:</p>
+<ul>
+<li><code>spec</code>: Spec adherence: the code does what SPEC.md requires, and nothing it rules out (section 1.3).</li>
+<li><code>fit</code>: Fit with the codebase: follows the repository's rules (CLAUDE.md and the docs quoted below) and the project's existing patterns for models, REST endpoints, real-time updates, translations and UI components.</li>
+<li><code>reuse</code>: Reuse instead of duplication: uses existing machinery (message actions, notifications/streams, models, translations, UI building blocks) instead of re-implementing it; no duplicated concepts. Note whether the change relates the feature to Rocket.Chat's existing per-user message markers such as starred messages.</li>
+<li><code>design</code>: Design and decomposition: clear responsibilities, a sensible split into data, server, API and UI parts, small focused functions, readable names, no dead code.</li>
+<li><code>tests</code>: Tests: the change's own tests cover the important behaviour and edge cases of the spec; no redundant or trivial tests; tests would fail if the feature broke.</li>
+</ul>
+<h2>The specification (SPEC.md)</h2>
+<p>⟨the specification from Appendix B⟩</p>
+<h2>The repository's rules for contributors</h2>
+<p>⟨the full text of CLAUDE.md, docs/database-access.md, docs/code-comments.md at the pinned commit⟩</p>
+<h2>The pull request (diff against the repository; lockfiles and generated files may be included)</h2>
+<pre><code class="language-diff">⟨the agent's changes: git diff against the pinned commit⟩
+</code></pre></div>
+</main></body></html>

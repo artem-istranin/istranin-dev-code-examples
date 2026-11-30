@@ -1,0 +1,17 @@
+{
+  "run_id": "20261116-202942-eda-claude-1",
+  "benchmark": "eda",
+  "agent": "claude",
+  "model": "opus",
+  "effort": "high",
+  "cli_version": "2.1.325 (Claude Code)",
+  "status": "ok",
+  "exit_code": 0,
+  "duration_min": 5.2,
+  "usage": {
+    "input_tokens": 65087,
+    "cached_input_tokens": 1243990,
+    "output_tokens": 29868,
+    "cost_usd": 1.3666
+  }
+}

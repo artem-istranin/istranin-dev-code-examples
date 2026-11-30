@@ -1,0 +1,185 @@
+{#- The comparison paper: data/runs/<benchmark>.html. All numbers come from report.paper_context(). -#}
+{% extends "base.html.j2" %}
+{% from "macros.html.j2" import swatch, vendor, ref, prompt %}
+{% set plural = "s" if max_n != 1 else "" %}
+
+{% block title %}{{ bench.title }}: {{ names }}{% endblock %}
+
+{% block body %}
+<header><h1>{{ names }} on Everyday Developer Work</h1>
+<div class="subtitle">{{ bench.title }}</div>
+<div class="authors">agent-eval</div><div class="affil">benchmark <i>{{ bench.name }}</i> · {{ date }}</div></header>
+
+<section class="abstract"><h2>Abstract</h2><p>We compare {{ names }} on exploratory data analysis:
+{{ bench.description }} <a href="#ref1">[1]</a>. Each agent runs headless in an identical Docker sandbox. Its report is graded twice,
+by cheap judge models against {{ bench.judging.golden|length }} golden answers and by expensive scorer models on
+{{ bench.judging.metrics|length }} rubric metrics, each stage with one Claude and one OpenAI model.
+{% for a in agents %}
+{% if a.golden_mean is not none %}
+{{ a.label }} ({{ a.model }}, {{ a.effort }} effort; <i>n</i>&nbsp;=&nbsp;{{ a.n }}) reached a golden score of
+<b><i>S</i>&nbsp;=&nbsp;{{ a.golden_mean|num(1) }}</b> and averaged <b>{{ a.rubric_mean|num(2) }}/5</b> on the rubric,
+in {{ a.minutes|num(1) }} min per run.
+{% else %}
+{{ a.label }} has no judged runs yet.
+{% endif %}
+{% endfor %}
+{% for row in judge_matrix if row.stage == "scorer" and row.complete %}
+{% if loop.first %}The rubric depends on who scores it: {% endif %}
+the {{ vendor(row.vendor) }} scorer gave {% for a in agents %}{{ a.label }} {{ row.by_agent[a.key]|num(2) }}{{ " and " if not loop.last }}{% endfor %}{{ ";" if not loop.last else "." }}
+{% endfor %}
+With at most {{ max_n }} run{{ plural }} per agent, these results are descriptive, not statistically conclusive.</p></section>
+
+{# ------------------------------------------------------------------ 1 Setup #}
+<h2>1&ensp;Setup</h2>
+<p><b>The data.</b> It comes from a public e-commerce data challenge <a href="#ref1">[1]</a> and is mounted read-only
+into the agent's container next to an empty workspace, where the agent writes its report and plots. The setup all
+benchmarks share (sandbox, isolation, one run at a time) is described in the <a href="index.html">introduction</a>.
+Two judging stages grade the report; one supplement per run holds every verdict with its quoted evidence.</p>
+
+<p><b>Agents and judges.</b> Both agents use their vendor's flagship model at the same nominal effort
+({{ ref("tab", 1) }}). Each judging stage runs once with a Claude model and once with an OpenAI model, so no vendor
+grades only its own agent.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> Models used as agents and as judges.</p><table>
+<thead><tr><th>Role</th><th>Who</th><th>Model</th><th>Effort</th><th>CLI version / tier</th></tr></thead>
+<tbody>
+{% for a in agents %}
+<tr><td>Agent</td><td>{{ swatch(a) }}</td><td>{{ a.model }}</td><td>{{ a.effort }}</td><td>{{ a.versions }}</td></tr>
+{% endfor %}
+{% for stage, by_vendor in judges.items() %}
+  {% for key, model in by_vendor.items() %}
+<tr{% if loop.first %} class="mid"{% endif %}><td>{{ "Golden judge" if stage == "golden" else "Rubric scorer" }}</td><td>{{ vendor(key) }}</td>
+<td>{{ model }}</td><td>{{ judge_effort }}</td><td>{{ "cheap" if stage == "golden" else "expensive" }}</td></tr>
+  {% endfor %}
+{% endfor %}
+</tbody></table></div>
+
+<p><b>Scoring.</b> Stage 1 checks each golden answer <i>g</i> with weight <i>w<sub>g</sub></i> and assigns
+<i>p<sub>g</sub></i> = 1 (hit), ½ (partial), 0 (miss) or −2 (contradicted, i.e. the report states something wrong). A wrong statement costs more than a
+missing one, because a reader acts on it.
+The golden score <i>S</i> of a run is the average over both judges of Eq. (1); it is a weighted score, not a plain share of answers found.
+The golden answers were drafted with the help of Claude Fable 5.2 and GPT Astra 6.2, both with high reasoning,
+then verified with SQL on the same data the agents see and reviewed by hand.</p>
+<div class="eq"><span></span><span><i>S</i> = 100 · Σ<sub><i>g</i></sub> <i>w<sub>g</sub></i> <i>p<sub>g</sub></i> / Σ<sub><i>g</i></sub> <i>w<sub>g</sub></i>,
+&ensp; Σ<sub><i>g</i></sub> <i>w<sub>g</sub></i> = {{ total_weight }}.</span><span class="n">(1)</span></div>
+<p>Stage 2 scores {% for m in bench.judging.metrics %}<i>{{ m }}</i>{{ ", " if not loop.last }}{% endfor %} from 1 to 5 with a written reason;
+the scorers also look at the plots. A metric's value is the mean of both scorers.
+Both stages answer in JSON constrained by a schema; their prompts are given verbatim in
+<a href="#appB">Appendix B</a> and <a href="#appC">Appendix C</a>.</p>
+
+<p><b>Resources.</b> We model a developer's daily work on a regular monthly subscription, not on API billing.
+In that setting money per run is not the constraint; usage limits are. We therefore report tokens, split into
+fresh input, cached input and output, as the measure of how quickly a task burns through those limits,
+together with wall-clock time.</p>
+
+{# ------------------------------------------------------------------ 2 Results #}
+<h2>2&ensp;Results</h2>
+<p>{{ ref("fig", 1) }} summarises both stages per agent.
+{{ "Bars show the mean over runs, markers the individual runs and whiskers their range." if max_n > 1
+   else "With one run per agent, each bar is that run." }}
+{{ "All runs found " ~ all_found|join(", ") if all_found else "No golden answer was found by every run" -}}
+{{ "; no run found " ~ none_found|join(", ") ~ "." if none_found else "; every golden answer was found by at least one run." }}
+{{ ref("tab", 2) }} lists every golden answer per run.
+The two stages measure different things: <i>S</i> counts which known facts and pitfalls a report contains,
+while the rubric rates how well the report argues whatever it says (arithmetic, consistency with its own plots,
+evidence, format), with no checklist. An agent can therefore lead on one and trail on the other.</p>
+
+<figure id="fig1">{{ figures.scores }}
+<figcaption><b>Figure 1:</b> (<b>a</b>) Golden score <i>S</i> (Eq. 1), averaged over the Claude and OpenAI judges.
+(<b>b</b>) Rubric scores, averaged over the Claude and OpenAI scorers. <i>n</i> is the number
+of judged runs per agent; per-run values are in {{ ref("tab", 4) }}.</figcaption></figure>
+
+<div class="tbl" id="tab2"><p class="tcap"><b>Table 2:</b> Golden answers found per run, both judges combined:
+✓ hit by both, ½ partial or split verdict, · missed, ✗ contradicted by at least one judge. The last row is the
+golden score <i>S</i>. Each run's supplement (linked in {{ ref("tab", 4) }}) gives both judges' verdicts with the quoted evidence.</p>
+<table class="wide"><thead>
+<tr class="group"><th rowspan="2">ID</th><th rowspan="2">Golden answer</th><th rowspan="2">Kind</th><th rowspan="2" class="num">w</th>
+{% for g in judged_groups %}<th class="c" colspan="{{ g.n }}">{{ swatch(g.agent) }}</th>{% endfor %}</tr>
+<tr>{% for r in judged %}<th class="c run">{{ r.number }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in golden_rows %}
+<tr><td>{{ row.id }}</td><td>{{ row.title }}</td><td class="muted">{{ row.kind }}</td><td class="num">{{ row.weight }}</td>
+{% for c in row.cells %}<td class="c {{ c.verdict }}" title="{{ c.note }}">{{ c.mark }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+<tfoot><tr><td></td><td>Golden score <i>S</i> (%)</td><td></td><td class="num">{{ total_weight }}</td>
+{% for r in judged %}<td class="c">{{ r.golden|num(1) }}</td>{% endfor %}</tr></tfoot></table></div>
+
+<p><b>Do the judges agree?</b> {{ ref("fig", 2) }} plots the Claude judge against the OpenAI judge for every run
+(<b>c</b>) and every rubric metric (<b>d</b>). Points above the diagonal mean the OpenAI model was more
+generous{% if gaps.total %}, which happens for {{ gaps.above }} of {{ gaps.total }} rubric scores;
+{{ gaps.below }} lie below and {{ gaps.equal }} on it{% endif %}.
+Because each vendor also judges its own agent, both judges are always reported, never only their average:
+{{ ref("tab", 3) }} gives the mean score every judge gave every agent.</p>
+
+<figure id="fig2">{{ figures.judges }}
+<figcaption><b>Figure 2:</b> Agreement between judges from the two vendors. (<b>c</b>) Golden score per run.
+(<b>d</b>) Rubric scores per run and metric; marker area and the number inside show how many scores share
+that pair of values. Marker colour and shape show which agent wrote the report.</figcaption></figure>
+
+<div class="tbl" id="tab3"><p class="tcap"><b>Table 3:</b> Mean score each judge gave each agent, over all judged runs:
+golden score <i>S</i> in %, rubric as the mean of the {{ bench.judging.metrics|length }} metrics (1–5).</p>
+<table><thead><tr><th>Stage</th><th>Judge</th><th>Model</th>
+{% for a in agents %}<th class="num">{{ swatch(a) }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in judge_matrix %}
+<tr{% if loop.index0 and row.stage != judge_matrix[loop.index0 - 1].stage %} class="mid"{% endif %}><td>{{ row.name }}</td><td>{{ vendor(row.vendor) }}</td><td>{{ judges[row.stage][row.vendor] }}</td>
+{% for a in agents %}<td class="num">{{ row.by_agent[a.key]|num(row.digits) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+
+<div class="tbl" id="tab4"><p class="tcap"><b>Table 4:</b> All runs. Tokens in thousands, as reported by each
+CLI: fresh input, cached input (re-read context) and output. Dollar cost is not reported: both agents are assumed
+to run on a monthly subscription, where tokens determine how fast usage limits are reached. Each run links to
+its supplement with every verdict and the agent's own report. The last rows give each agent's mean over its runs. Min: minutes per run.</p>
+{% set show_status = runs|rejectattr("status", "equalto", "ok")|list %}
+<table class="wide"><thead><tr><th>Run</th>{% if show_status %}<th>Status</th>{% endif %}<th class="num">Min</th>
+<th class="num">Input (k)</th><th class="num">Cached input (k)</th><th class="num">Output (k)</th>
+<th class="num">Golden <i>S</i></th><th class="num">Rubric</th></tr></thead>
+<tbody>
+{% for r in runs %}
+<tr><td class="nw">{{ swatch(r.agent, label=False) }}<a href="{{ r.folder }}/report.html">{{ r.label }}</a></td>
+{% if show_status %}<td>{{ r.status }}</td>{% endif %}<td class="num">{{ r.minutes|num(1) }}</td>
+<td class="num">{{ r.tokens.fresh|num(0) }}</td><td class="num">{{ r.tokens.cached|num(0) }}</td><td class="num">{{ r.tokens.output|num(0) }}</td>
+<td class="num">{{ r.golden|num(1) }}</td><td class="num">{{ r.rubric|num(2) }}</td></tr>
+{% endfor %}
+</tbody><tfoot>
+{% for m in run_means %}
+<tr><td class="nw">{{ swatch(m.agent) }} mean</td>{% if show_status %}<td></td>{% endif %}<td class="num">{{ m.minutes|num(1) }}</td>
+<td class="num">{{ m.tokens.fresh|num(0) }}</td><td class="num">{{ m.tokens.cached|num(0) }}</td><td class="num">{{ m.tokens.output|num(0) }}</td>
+<td class="num">{{ m.golden|num(1) }}</td><td class="num">{{ m.rubric|num(2) }}</td></tr>
+{% endfor %}
+</tfoot></table></div>
+
+{# ------------------------------------------------------------------ 3 Limitations, references, appendix #}
+<h2>3&ensp;Limitations</h2><ul class="lim">
+<li><b>Few runs.</b> With at most {{ max_n }} run{{ plural }} per agent, differences can be noise; agents vary from run to run.</li>
+<li><b>Only the report is graded.</b> Judges compare the report with the golden facts and the plots; the agent's
+code is not re-run and its numbers are not recomputed.</li>
+<li><b>Golden answers are ours.</b> They were drafted with models from both vendors and reviewed by hand, but a
+list like this is never complete: true findings missing from it only earn rubric points until they are added.</li>
+<li><b>Judges are models.</b> Each judge is called once per run and may favour its own vendor's agent ({{ ref("fig", 2) }}).</li>
+<li><b>One task.</b> This benchmark covers one kind of everyday work; it is not a verdict on the agents overall.</li>
+</ul>
+
+<h2>References</h2><div class="refs"><p id="ref1">[1] {{ bench.citation|urlize }}</p>
+<p>[2] agent-eval: benchmark definition in <i>benchmarks/{{ bench.name }}/</i> (task, golden answers, rubric).</p></div>
+
+<h2>A&ensp;Task prompt</h2><p>The prompt below was given verbatim to every agent.</p>
+{{ prompt(bench.prompt) }}
+
+<h2 id="appB">B&ensp;Golden judge prompt</h2>
+<p>Stage 1, sent to {% for key, model in judges.golden.items() %}<i>{{ model }}</i>{{ " and " if not loop.last }}{% endfor %}.
+Text in ⟨angle brackets⟩ is filled in per run. The answer must be JSON listing, for every golden answer, its ID,
+a verdict (hit, partial, miss or contradicted) and the quoted evidence.</p>
+{{ prompt(judge_prompts.golden) }}
+
+<h2 id="appC">C&ensp;Rubric scorer prompt</h2>
+<p>Stage 2, sent to {% for key, model in judges.scorer.items() %}<i>{{ model }}</i>{{ " and " if not loop.last }}{% endfor %},
+together with the agent's plots as images. Text in ⟨angle brackets⟩ is filled in per run. The answer must be JSON
+with a score from 1 to 5 and a reason for each metric, plus a list of problems found.
+The reference section lists the same golden statements as Appendix B. Like the golden answers, they were drafted with the help
+of Claude Fable 5.2 and GPT Astra 6.2, both with high reasoning, then verified with SQL on the same data the agents
+see and reviewed by hand.</p>
+{{ prompt(judge_prompts.scorer) }}
+{% endblock %}

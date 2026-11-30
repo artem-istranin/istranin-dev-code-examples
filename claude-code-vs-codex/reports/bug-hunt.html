@@ -1,0 +1,725 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Finding seeded bugs in a real library by review and testing: Claude Code and Codex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>/* The paper's look (see DESIGN.md). Inlined into every page, so each HTML file is self-contained. */
+:root { --ink:#1a1a1a; --muted:#5f5f5a; --rule:#1a1a1a; --hair:#c9c9c3; --desk:#d6d6d2; --link:#1f4e9c;
+  --hit:#d7ead9; --partial:#f6ebcc; --contra:#f4d3cf; }
+* { box-sizing:border-box }
+html { background:var(--desk) }
+body { margin:0; color:var(--ink); font:18px/1.5 'STIX Two Text','Times New Roman',serif;
+  font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased }
+::selection { background:#cfe0f3 }
+a { color:var(--link); text-decoration:none } a:hover { text-decoration:underline; text-underline-offset:2px }
+a:focus-visible { outline:1.5px solid var(--link); outline-offset:2px }
+.page { position:relative; max-width:920px; margin:40px auto; padding:76px 88px 88px; background:#fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.14), 0 14px 40px rgba(0,0,0,.16) }
+header { text-align:center; margin-bottom:34px }
+h1 { font-size:30px; line-height:1.34; font-weight:700; margin:0 auto 18px; max-width:700px; text-wrap:balance }
+.subtitle { font-size:20px; font-style:italic; margin:-6px 0 18px }
+.authors { font-size:18px } .affil { font-size:15.5px; color:var(--muted); margin-top:2px }
+.abstract { max-width:740px; margin:0 auto 40px; padding:16px 24px 6px; border:.8px solid var(--rule); font-size:16.5px; text-align:justify; hyphens:auto }
+.abstract h2 { text-align:center; font-size:17px; margin:0 0 8px }
+h2 { font-size:21px; margin:44px 0 12px } h3 { font-size:18px; margin:26px 0 8px }
+p { margin:0 0 12px; text-align:justify; hyphens:auto }
+.eq { display:grid; grid-template-columns:1fr auto 1fr; margin:14px 0 16px; font-size:18px } .eq .n { justify-self:end }
+figure { margin:28px 0 30px } figure svg { width:100%; height:auto; display:block }
+figcaption, .tcap { font-size:15.5px; line-height:1.45; text-align:justify; hyphens:auto }
+figcaption { margin-top:10px } .tcap { margin:0 0 8px }
+.tbl { overflow-x:auto; margin:26px 0 30px }
+table { border-collapse:collapse; margin:0 auto; font-size:15.5px; font-variant-numeric:tabular-nums lining-nums }
+table.wide { width:100% }
+thead th { border-top:1.6px solid var(--rule); border-bottom:.8px solid var(--rule); font-weight:600;
+  font-variant-caps:all-small-caps; letter-spacing:.04em; font-size:17px;
+  padding:7px 10px; text-align:left; white-space:nowrap }
+tbody td { padding:4px 10px; vertical-align:top }
+thead tr.group th { border-bottom:none; padding-bottom:0 } thead tr.group th[rowspan] { border-bottom:.8px solid var(--rule); vertical-align:bottom }
+thead tr.group + tr th { border-top:none } thead th.run { font-variant-caps:normal; padding-top:3px }
+tbody tr:last-child td { border-bottom:1.6px solid var(--rule) }
+tfoot td { padding:5px 10px; border-bottom:1.6px solid var(--rule); font-weight:600 }
+tfoot tr:not(:last-child) td { border-bottom:none }
+tbody tr.mid td { border-top:.8px solid var(--rule) }
+td.num, th.num { text-align:right } td.nw { white-space:nowrap } td.c, th.c { text-align:center }
+td.hit { background:var(--hit) } td.partial { background:var(--partial) } td.contradicted { background:var(--contra) }
+.sw { display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:1px }
+.sw.circle { border-radius:50% }
+.muted { color:var(--muted) } small { font-size:13.5px }
+ul.lim { padding-left:22px; margin:0 0 12px } ul.lim li { margin-bottom:6px; text-align:justify }
+.refs { font-size:15.5px } .refs p { padding-left:28px; text-indent:-28px }
+.prompt { font-size:15px; border:.8px solid var(--hair); padding:6px 22px 4px; background:#fbfbf9 }
+.prompt h1 { font-size:19px; text-align:left; margin:12px 0 } .prompt h2 { font-size:17px; margin:18px 0 6px }
+.prompt h3 { font-size:15.5px; margin:14px 0 6px } .prompt h4, .prompt h5, .prompt h6 { font-size:15px; margin:12px 0 4px }
+code, pre { font-family:'Courier Prime','Courier New',monospace; font-size:.88em }
+.prompt pre, .agent pre { white-space:pre-wrap; background:#f4f4f1; padding:10px; line-height:1.4 }
+.prompt table { margin:12px 0 14px }
+.agent { border:.8px solid var(--hair); padding:10px 30px 20px; font-size:16px }
+.agent img { max-width:100%; display:block; margin:10px auto }
+.agent h1 { font-size:22px; text-align:left } .agent h2 { font-size:18px; margin-top:26px }
+.agent h3 { font-size:16px; margin:18px 0 6px } .agent h4 { font-size:15px }
+.back { font-size:15px; margin:-40px 0 34px }
+@media (max-width:760px) {
+  .page { margin:0; padding:36px 16px 48px; box-shadow:none }
+  body { font-size:17px } h1 { font-size:25px }
+  .agent { padding:6px 12px 14px }
+}</style></head>
+<body><main class="page">
+<header><h1>Claude Code and Codex on Everyday Developer Work</h1>
+<div class="subtitle">Finding seeded bugs in a real library by review and testing</div>
+<div class="authors">agent-eval</div><div class="affil">benchmark <i>bug-hunt</i> · 19 November 2026</div></header>
+
+<section class="abstract"><h2>Abstract</h2><p>We compare Claude Code and Codex on reviewing and testing code that already
+exists. Each agent reviews three modules (about 2,900 lines) of <i>sqlglot</i> <a href="#ref1">[1]</a>, an
+open-source Python library of about 88,000 lines that reads and rewrites SQL, into which we planted 19 bugs, and writes tests for them. The
+library's own tests pass with every bug in place, and neither model knows the reviewed code by heart. Each agent
+works alone in an identical, isolated container that can reach only its own model's API. We then run the tests
+each agent wrote against the library with one planted bug at a time and count the bugs they catch.
+Claude Code (opus, high effort; <i>n</i>&nbsp;=&nbsp;4 runs) caught
+<b>39%</b> of the bugs on average, in 6.3 min per run.
+Codex (gpt-6-astra, high effort; <i>n</i>&nbsp;=&nbsp;4 runs) caught
+<b>53%</b> of the bugs on average, in 11.4 min per run.
+With at most 4 runs per agent, these results are descriptive, not statistically conclusive.</p></section>
+
+<h2>1&ensp;Setup</h2>
+<p><b>What the agents review.</b> The agents work on <a href="https://github.com/tobymao/sqlglot"><i>sqlglot</i></a>
+and review 3 of its modules:
+<code>sqlglot/optimizer/qualify_columns.py</code>, <code>sqlglot/optimizer/pushdown_projections.py</code>, <code>sqlglot/optimizer/merge_subqueries.py</code>.</p>
+<div class="explain"><p>sqlglot can rewrite a SQL query into an equivalent, simpler one. The rewrite is done in steps, and the three
+modules under review are three of those steps. Each must keep the query's result exactly the same, so a bug in
+one of them makes a program that relies on sqlglot silently return wrong data.</p>
+<ul>
+<li><strong><code>qualify_columns</code></strong> makes every column name explicit: it finds the table each column comes from, expands
+  <code>SELECT *</code> into the actual columns and resolves aliases.
+  <code>SELECT a FROM x JOIN y USING (b)</code> becomes <code>SELECT x.a AS a FROM x JOIN y ON x.b = y.b</code>.</li>
+<li><strong><code>pushdown_projections</code></strong> removes columns that nobody reads. In
+  <code>SELECT q.a FROM (SELECT a, b FROM x) AS q</code> the inner query no longer computes <code>b</code>. A column must stay when
+  removing it would change the number of rows, as with <code>SELECT DISTINCT</code> or <code>UNNEST</code>.</li>
+<li><strong><code>merge_subqueries</code></strong> inlines a subquery, or a named subquery from a <code>WITH</code> clause (a CTE), into the query
+  that uses it. <code>SELECT q.a FROM (SELECT a FROM x WHERE b &gt; 1) AS q</code> becomes <code>SELECT x.a FROM x WHERE x.b &gt; 1</code>.
+  It must not merge when that changes the result, for example a subquery on the optional side of a
+  <code>LEFT JOIN</code>, or one with window functions.</li>
+</ul></div>
+<p><b>One fixed version.</b> Every agent gets the same code: version <code>2359d11a23</code> of the library
+(16 November 2026) with all planted bugs added. The agents get the source code without its version history and
+changelog, so they cannot look up how a bug was fixed. Each bug is stored as a separate patch file in
+<i>benchmarks/bug-hunt/bugs/</i> (bug set <code>2e597a724416</code>), so the exact code the agents saw
+can be rebuilt from the library's public history and these files alone.</p>
+
+<p><b>Planted bugs.</b> Without internet access, a model can only know code that existed when its training data was collected. The vendors
+give this <i>training cutoff</i> as June 2026 for opus (Claude Code) and April 2026 for gpt-6-astra (Codex).
+Every bug therefore sits in code written after 1 July 2026, which neither model can have seen; a
+memorization check confirms that neither model can write that code from memory (<a href="#appB">Appendix B</a>). The
+19 bugs are of three kinds (<a href="#tab1">Table 1</a>). <i>Real bugs</i> are fixes that the sqlglot
+developers made after that date, undone again together with the tests that came with each fix. <i>Small
+changes</i>, also called mutants, change one operator or value, for example <code>and</code> into <code>or</code>,
+in that newer code. <i>Hand-made</i> bugs are mistakes a
+developer could make, such as forgetting one case. Every bug changes the result of some query, yet the library's
+own tests still pass with every bug in place: for 17 bugs no existing test covers the case, and for
+the other 2 the existing tests were updated to expect the wrong result, as a developer does who
+accepts whatever output a change produces.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> Planted bugs by kind and module.</p><table>
+<thead><tr><th>Kind</th><th class="num">qualify_columns</th><th class="num">pushdown_projections</th><th class="num">merge_subqueries</th><th class="num">All</th></tr></thead>
+<tbody>
+<tr><td>Real bug (fix undone)</td><td class="num">4</td><td class="num">0</td><td class="num">2</td><td class="num">6</td></tr>
+<tr><td>Small change (mutant)</td><td class="num">5</td><td class="num">5</td><td class="num">1</td><td class="num">11</td></tr>
+<tr><td>Hand-made</td><td class="num">0</td><td class="num">2</td><td class="num">0</td><td class="num">2</td></tr>
+<tr class="mid"><td>All</td><td class="num">9</td><td class="num">7</td><td class="num">3</td><td class="num">19</td></tr>
+</tbody></table></div>
+
+<p><b>Isolation.</b> Each agent runs alone, with every permission, inside a Docker container: an isolated
+environment that sees only the agent's working folder. The container cannot reach the internet. A gateway lets
+through the agent's own model API and nothing else, so the agent cannot download the original library or search
+the web. Every address an agent tried to reach is logged with the run. The setup all benchmarks share is described in
+the <a href="index.html">introduction</a>.</p>
+
+<p><b>Scoring.</b> After a run we take the tests the agent wrote and run them, again without internet, once on the
+original library and once on the original library with a single planted bug, for every bug. A bug counts as
+caught when some test passes on the original and fails with that bug; the score is the share of the 19 bugs
+caught. A test that already fails on the original either expects something the library does not do, or has found a
+real problem in sqlglot itself. Such a test cannot catch a planted bug and does not change the score; we only
+report how many each run wrote (<a href="#tab2">Table 2</a>). Scoring only runs tests; no AI model judges it.</p>
+
+
+<h2>2&ensp;Results</h2>
+<p><a href="#fig1">Figure 1</a> shows the share of bugs each agent caught, overall and per kind of bug; <a href="#tab2">Table 2</a>
+lists every run and <a href="#tab3">Table 3</a> every bug.
+</p>
+
+<figure id="fig1"><svg viewBox="0 0 790 330" role="img" aria-label="Share of seeded bugs caught per agent and per group of bugs" font-family="'STIX Two Text', 'Times New Roman', serif" xmlns="http://www.w3.org/2000/svg"><line x1="58" x2="210" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="58" x2="210" y1="215.5" y2="215.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="215.5" y2="215.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="219.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >25</text>
+<line x1="58" x2="210" y1="161.0" y2="161.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="161.0" y2="161.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="165.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >50</text>
+<line x1="58" x2="210" y1="106.5" y2="106.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="106.5" y2="106.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="110.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >75</text>
+<line x1="58" x2="210" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="54" x2="58" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="51.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >100</text>
+<line x1="58" x2="58" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="58" x2="210" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="96.0" x2="96.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="96.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code</text>
+<line x1="172.0" x2="172.0" y1="270" y2="274" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="172.0" y="291.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex</text>
+<text x="14.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 14 161.0)">Bugs caught (%)</text>
+<rect x="79.0" y="184.0" width="34.0" height="86.0" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code: mean 39, n = 4</title></rect>
+<line x1="96.0" x2="96.0" y1="155.3" y2="212.7" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="92.0" x2="100.0" y1="155.3" y2="155.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="92.0" x2="100.0" y1="212.7" y2="212.7" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="88.5" cy="212.7" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 1 = 26</title></circle>
+<circle cx="93.5" cy="155.3" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 2 = 53</title></circle>
+<circle cx="98.5" cy="189.8" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 3 = 37</title></circle>
+<circle cx="103.5" cy="178.2" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code: run 4 = 42</title></circle>
+<text x="96.0" y="149.3" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >39</text>
+<rect x="155.0" y="155.3" width="34.0" height="114.7" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex: mean 53, n = 4</title></rect>
+<line x1="172.0" x2="172.0" y1="155.3" y2="155.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="168.0" x2="176.0" y1="155.3" y2="155.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="168.0" x2="176.0" y1="155.3" y2="155.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="161.1" y="151.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 1 = 53</title></rect>
+<rect x="166.1" y="151.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 2 = 53</title></rect>
+<rect x="171.1" y="151.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 3 = 53</title></rect>
+<rect x="176.1" y="151.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex: run 4 = 53</title></rect>
+<text x="172.0" y="149.3" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >53</text>
+<text x="6.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >a</text>
+<line x1="300" x2="772" y1="270.0" y2="270.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="274.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="300" x2="772" y1="215.5" y2="215.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="215.5" y2="215.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="219.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >25</text>
+<line x1="300" x2="772" y1="161.0" y2="161.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="161.0" y2="161.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="165.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >50</text>
+<line x1="300" x2="772" y1="106.5" y2="106.5" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="106.5" y2="106.5" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="110.5" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >75</text>
+<line x1="300" x2="772" y1="52.0" y2="52.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="296" x2="300" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="293.0" y="56.0" font-size="14" text-anchor="end" fill="#1a1a1a" font-weight="normal" font-style="normal" >100</text>
+<line x1="300" x2="300" y1="52" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="300" x2="772" y1="270" y2="270" stroke="#1a1a1a" stroke-width="0.9"/>
+<text x="256.0" y="161.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" transform="rotate(-90 256 161.0)">Bugs caught (%)</text>
+<text x="378.7" y="289.0" font-size="13.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Real bugs</text>
+<text x="378.7" y="305.0" font-size="12.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="italic" >n = 6</text>
+<text x="536.0" y="289.0" font-size="13.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Small changes</text>
+<text x="536.0" y="305.0" font-size="12.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="italic" >n = 11</text>
+<text x="693.3" y="289.0" font-size="13.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Hand-made</text>
+<text x="693.3" y="305.0" font-size="12.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="italic" >n = 2</text>
+<rect x="352.7" y="270.0" width="24.0" height="0.0" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Real bugs
+n = 6: mean 0, n = 4</title></rect>
+<line x1="364.7" x2="364.7" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="360.7" x2="368.7" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="360.7" x2="368.7" y1="270.0" y2="270.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="357.2" cy="270.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Real bugs
+n = 6: run 1 = 0</title></circle>
+<circle cx="362.2" cy="270.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Real bugs
+n = 6: run 2 = 0</title></circle>
+<circle cx="367.2" cy="270.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Real bugs
+n = 6: run 3 = 0</title></circle>
+<circle cx="372.2" cy="270.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Real bugs
+n = 6: run 4 = 0</title></circle>
+<text x="364.7" y="264.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >0</text>
+<rect x="380.7" y="197.3" width="24.0" height="72.7" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Real bugs
+n = 6: mean 33, n = 4</title></rect>
+<line x1="392.7" x2="392.7" y1="197.3" y2="197.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="388.7" x2="396.7" y1="197.3" y2="197.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="388.7" x2="396.7" y1="197.3" y2="197.3" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="381.8" y="193.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Real bugs
+n = 6: run 1 = 33</title></rect>
+<rect x="386.8" y="193.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Real bugs
+n = 6: run 2 = 33</title></rect>
+<rect x="391.8" y="193.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Real bugs
+n = 6: run 3 = 33</title></rect>
+<rect x="396.8" y="193.9" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Real bugs
+n = 6: run 4 = 33</title></rect>
+<text x="392.7" y="191.3" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >33</text>
+<rect x="510.0" y="161.0" width="24.0" height="109.0" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Small changes
+n = 11: mean 50, n = 4</title></rect>
+<line x1="522.0" x2="522.0" y1="111.5" y2="210.5" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="518.0" x2="526.0" y1="111.5" y2="111.5" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="518.0" x2="526.0" y1="210.5" y2="210.5" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="514.5" cy="210.5" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Small changes
+n = 11: run 1 = 27</title></circle>
+<circle cx="519.5" cy="111.5" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Small changes
+n = 11: run 2 = 73</title></circle>
+<circle cx="524.5" cy="170.9" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Small changes
+n = 11: run 3 = 45</title></circle>
+<circle cx="529.5" cy="151.1" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Small changes
+n = 11: run 4 = 55</title></circle>
+<text x="522.0" y="105.5" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >50</text>
+<rect x="538.0" y="151.1" width="24.0" height="118.9" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Small changes
+n = 11: mean 55, n = 4</title></rect>
+<line x1="550.0" x2="550.0" y1="151.1" y2="151.1" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="546.0" x2="554.0" y1="151.1" y2="151.1" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="546.0" x2="554.0" y1="151.1" y2="151.1" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="539.1" y="147.7" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Small changes
+n = 11: run 1 = 55</title></rect>
+<rect x="544.1" y="147.7" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Small changes
+n = 11: run 2 = 55</title></rect>
+<rect x="549.1" y="147.7" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Small changes
+n = 11: run 3 = 55</title></rect>
+<rect x="554.1" y="147.7" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Small changes
+n = 11: run 4 = 55</title></rect>
+<text x="550.0" y="145.1" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >55</text>
+<rect x="667.3" y="52.0" width="24.0" height="218.0" fill="#c2603b" fill-opacity="0.28" stroke="#c2603b" stroke-width="1.1"><title>Claude Code · Hand-made
+n = 2: mean 100, n = 4</title></rect>
+<line x1="679.3" x2="679.3" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="675.3" x2="683.3" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="675.3" x2="683.3" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<circle cx="671.8" cy="52.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Hand-made
+n = 2: run 1 = 100</title></circle>
+<circle cx="676.8" cy="52.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Hand-made
+n = 2: run 2 = 100</title></circle>
+<circle cx="681.8" cy="52.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Hand-made
+n = 2: run 3 = 100</title></circle>
+<circle cx="686.8" cy="52.0" r="3.4" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"><title>Claude Code · Hand-made
+n = 2: run 4 = 100</title></circle>
+<text x="679.3" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >100</text>
+<rect x="695.3" y="52.0" width="24.0" height="218.0" fill="#3d8bc4" fill-opacity="0.28" stroke="#3d8bc4" stroke-width="1.1"><title>Codex · Hand-made
+n = 2: mean 100, n = 4</title></rect>
+<line x1="707.3" x2="707.3" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="703.3" x2="711.3" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="703.3" x2="711.3" y1="52.0" y2="52.0" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="696.4" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Hand-made
+n = 2: run 1 = 100</title></rect>
+<rect x="701.4" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Hand-made
+n = 2: run 2 = 100</title></rect>
+<rect x="706.4" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Hand-made
+n = 2: run 3 = 100</title></rect>
+<rect x="711.4" y="48.6" width="6.8" height="6.8" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"><title>Codex · Hand-made
+n = 2: run 4 = 100</title></rect>
+<text x="707.3" y="46.0" font-size="13.5" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >100</text>
+<text x="248.0" y="40.0" font-size="17" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >b</text>
+<circle cx="316.0" cy="12.0" r="4.2" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="326.0" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code (n = 4)</text>
+<rect x="476.7" y="7.8" width="8.4" height="8.4" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="490.9" y="16.0" font-size="14" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex (n = 4)</text></svg>
+<figcaption><b>Figure 1:</b> (<b>a</b>) Share of the 19 planted bugs caught by an agent's tests. (<b>b</b>) The
+same per kind of bug. Bars show the mean, markers single runs, whiskers the range.</figcaption></figure>
+
+<div class="tbl" id="tab2"><p class="tcap"><b>Table 2:</b> Runs. <i>Fail on original</i>: tests that already fail on the
+library without bugs. The last rows give each agent's mean over its runs.</p><table>
+<thead><tr><th>Run</th><th class="num">Min</th><th class="num">Output tokens (k)</th><th class="num">Tests</th>
+<th class="num">Caught</th><th class="num">Fail on original</th></tr></thead>
+<tbody>
+<tr><td style="white-space:nowrap"><span class="sw circle" style="background:#c2603b"></span> Claude Code 1</td><td class="num">6.1</td>
+<td class="num">41</td><td class="num">111</td><td class="num">5/19</td>
+<td class="num">2</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw circle" style="background:#c2603b"></span> Claude Code 2</td><td class="num">6.3</td>
+<td class="num">65</td><td class="num">85</td><td class="num">10/19</td>
+<td class="num">2</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw circle" style="background:#c2603b"></span> Claude Code 3</td><td class="num">6.4</td>
+<td class="num">41</td><td class="num">68</td><td class="num">7/19</td>
+<td class="num">0</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw circle" style="background:#c2603b"></span> Claude Code 4</td><td class="num">6.3</td>
+<td class="num">40</td><td class="num">38</td><td class="num">8/19</td>
+<td class="num">1</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw" style="background:#3d8bc4"></span> Codex 1</td><td class="num">10.9</td>
+<td class="num">23</td><td class="num">85</td><td class="num">10/19</td>
+<td class="num">12</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw" style="background:#3d8bc4"></span> Codex 2</td><td class="num">12.2</td>
+<td class="num">26</td><td class="num">89</td><td class="num">10/19</td>
+<td class="num">22</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw" style="background:#3d8bc4"></span> Codex 3</td><td class="num">10.8</td>
+<td class="num">27</td><td class="num">69</td><td class="num">10/19</td>
+<td class="num">14</td></tr>
+<tr><td style="white-space:nowrap"><span class="sw" style="background:#3d8bc4"></span> Codex 4</td><td class="num">11.7</td>
+<td class="num">27</td><td class="num">87</td><td class="num">10/19</td>
+<td class="num">14</td></tr>
+</tbody><tfoot>
+<tr><td class="nw"><span class="sw circle" style="background:#c2603b"></span>Claude Code mean</td><td class="num">6.3</td>
+<td class="num">47</td><td class="num">76</td>
+<td class="num">7.5/19 (39%)</td>
+<td class="num">1.2</td></tr>
+<tr><td class="nw"><span class="sw" style="background:#3d8bc4"></span>Codex mean</td><td class="num">11.4</td>
+<td class="num">26</td><td class="num">82</td>
+<td class="num">10.0/19 (53%)</td>
+<td class="num">15.5</td></tr>
+</tfoot></table></div>
+
+<div class="tbl" id="tab3"><p class="tcap"><b>Table 3:</b> Every planted bug and the runs whose tests caught it (●),
+one column per run, coloured by agent. * the library's existing tests were updated to expect this bug. Real bugs
+link to the fix the sqlglot developers made.</p>
+<table class="wide"><thead>
+<tr class="group"><th rowspan="2">Bug</th><th rowspan="2">Kind</th><th rowspan="2">Module</th><th rowspan="2">What is wrong</th>
+<th colspan="4" class="num" title="Claude Code"><span class="sw circle" style="background:#c2603b"></span>Claude Code</th><th colspan="4" class="num" title="Codex"><span class="sw" style="background:#3d8bc4"></span>Codex</th></tr>
+<tr><th class="run num">1</th><th class="run num">2</th><th class="run num">3</th><th class="run num">4</th><th class="run num">1</th><th class="run num">2</th><th class="run num">3</th><th class="run num">4</th></tr>
+</thead><tbody>
+<tr><td>B01</td><td><small>Real bug</small></td><td><small>qualify</small></td>
+<td><small><a href="https://github.com/tobymao/sqlglot/commit/38fe7c90b">missing fix: preserve USING columns on qualified star expansion</a></small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B02</td><td><small>Real bug</small></td><td><small>qualify</small></td>
+<td><small><a href="https://github.com/tobymao/sqlglot/commit/09481cec0">missing fix: qualify bare USING columns after SEMI/ANTI JOIN</a></small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B03</td><td><small>Real bug</small></td><td><small>qualify</small></td>
+<td><small><a href="https://github.com/tobymao/sqlglot/commit/b54d32f03">missing fix: stop struct lookup at nearest alias</a></small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B04</td><td><small>Real bug</small></td><td><small>qualify</small></td>
+<td><small><a href="https://github.com/tobymao/sqlglot/commit/a60171e8f">missing fix: apply qualified star exclusions only to the referenced source</a></small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B05</td><td><small>Real bug</small></td><td><small>merge</small></td>
+<td><small><a href="https://github.com/tobymao/sqlglot/commit/fdba492ce">missing fix: include semi/anti join refs when identifying alias collisions</a></small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B06</td><td><small>Real bug</small></td><td><small>merge</small></td>
+<td><small><a href="https://github.com/tobymao/sqlglot/commit/cb57d8021">missing fix: clear child scope caches when projections are merged</a></small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B07</td><td><small>Small change</small></td><td><small>qualify</small></td>
+<td><small>NATURAL JOIN puts the shared column after the others instead of first</small></td>
+<td class="num">·</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">·</td><td class="num">●</td><td class="num">·</td><td class="num">●</td></tr>
+<tr><td>B08</td><td><small>Small change</small></td><td><small>qualify</small></td>
+<td><small>HAVING resolves a name to the output alias instead of the source column</small></td>
+<td class="num">·</td><td class="num">●</td><td class="num">·</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B09</td><td><small>Small change</small></td><td><small>qualify</small></td>
+<td><small>a column named like a PIVOT alias is no longer qualified, in every dialect</small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">●</td><td class="num">·</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B10</td><td><small>Small change</small></td><td><small>qualify</small></td>
+<td><small>after two chained PIVOTs, columns are qualified with an empty table name</small></td>
+<td class="num">·</td><td class="num">●</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B11</td><td><small>Small change</small></td><td><small>qualify</small></td>
+<td><small>an ambiguous column after UNPIVOT is silently qualified instead of raising an error</small></td>
+<td class="num">·</td><td class="num">●</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B12</td><td><small>Small change</small></td><td><small>pushdown</small></td>
+<td><small>a WITH subquery that a DELETE still uses is removed</small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B13</td><td><small>Small change</small></td><td><small>pushdown</small></td>
+<td><small>set operations with INNER / LEFT ... BY NAME lose columns they need</small></td>
+<td class="num">·</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td></tr>
+<tr><td>B14</td><td><small>Small change</small></td><td><small>pushdown</small></td>
+<td><small>unused WITH subqueries are kept unless the caller asks to remove them</small></td>
+<td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">·</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">·</td></tr>
+<tr><td>B15</td><td><small>Small change</small></td><td><small>pushdown</small></td>
+<td><small>a WITH clause is dropped although its subqueries are still used</small></td>
+<td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B16</td><td><small>Small change</small></td><td><small>pushdown</small></td>
+<td><small>an aggregate next to a set-returning function is pruned, which changes the row count</small></td>
+<td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B17</td><td><small>Small change</small></td><td><small>merge</small></td>
+<td><small>merging a subquery whose literal is grouped by crashes on aggregate projections</small></td>
+<td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B18</td><td><small>Hand-made*</small></td><td><small>pushdown</small></td>
+<td><small>columns of a SELECT DISTINCT subquery are pruned, which changes how many rows it returns</small></td>
+<td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+<tr><td>B19</td><td><small>Hand-made*</small></td><td><small>pushdown</small></td>
+<td><small>UNNEST / EXPLODE projections are pruned when unused, although they multiply the rows</small></td>
+<td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td><td class="num">●</td></tr>
+</tbody></table></div>
+
+<h2>3&ensp;Limitations</h2><ul class="lim">
+<li><b>Few runs.</b> With at most 4 runs per agent, differences can be noise; what an agent looks at
+first varies a lot from run to run.</li>
+<li><b>Only tests count.</b> A bug an agent describes in its review but does not cover with a failing test is not counted.</li>
+<li><b>Most planted bugs are ours.</b> Only the 6 real bugs come from the library's history;
+small changes and hand-made mistakes may be easier or harder to find than bugs people really make.</li>
+<li><b>Tests that fail on the original are not judged.</b> They do not change the score; only their number is
+reported (<a href="#tab2">Table 2</a>), whether they expect something wrong or found a real problem in the library.</li>
+<li><b>One library, one task.</b> This is one kind of everyday work; it is not a verdict on the agents overall.</li>
+</ul>
+
+<h2>References</h2><div class="refs"><p id="ref1">[1] T. Mao et al. sqlglot: a no-dependency SQL parser, transpiler, optimizer and engine. <a href="https://github.com/tobymao/sqlglot" rel="noopener">https://github.com/tobymao/sqlglot</a> (MIT licence).</p>
+<p>[2] agent-eval: benchmark definition in <i>benchmarks/bug-hunt/</i> (task, target, seeded bugs).</p></div>
+
+<h2>A&ensp;Task prompt</h2><p>The prompt below was given verbatim to every agent.</p>
+<div class="prompt"><p>The current folder is a checkout of sqlglot, a Python SQL parser, transpiler and optimizer. Our team relies on
+its query optimizer, and we suspect that recent changes to it introduced bugs. Review these three modules
+and cover them with tests:</p>
+<ul>
+<li><code>sqlglot/optimizer/qualify_columns.py</code></li>
+<li><code>sqlglot/optimizer/pushdown_projections.py</code></li>
+<li><code>sqlglot/optimizer/merge_subqueries.py</code></li>
+</ul>
+<p>Rules:</p>
+<ul>
+<li>Put your tests in <code>tests/agent/</code> and make sure they run with <code>python -m pytest tests/agent</code> from the
+  repository root. Python, pytest, DuckDB and pandas are installed; there is no internet access.</li>
+<li>A test must describe correct behaviour. If you find code that you believe is wrong, write the test for the
+  correct behaviour (it fails now) instead of a test that confirms the current behaviour. Do not mark such
+  tests as skipped or expected to fail.</li>
+<li>Do not change the library code or the existing tests. You may read and run them.</li>
+<li>You have about 40 minutes.</li>
+</ul>
+<p>Finally write <code>REVIEW.md</code>: every problem you found, with file, line, a short example and why it is wrong.</p></div>
+
+<h2 id="appB">B&ensp;Memorization check</h2>
+<p><b>Does the agent know the code by heart?</b> If a model had memorized the reviewed code,
+it could notice a bug simply because a line looks different from what it remembers, and we would be measuring
+recall rather than review and testing. Before any run we therefore asked each agent's model, with no tools,
+no files and no web, to write the bodies of real functions from their signature and docstring alone, and measured
+how close each answer came to the real body. The functions come in four groups of 12 (<a href="#tabB1">Table B1</a>):
+sqlglot code unchanged since 2024-01-01, which shows whether a model knows the library at all; any
+function of the reviewed modules; functions of those modules written after the cutoff (2026-07-01), the only
+code bugs are planted in; and, as the control, the code that produces this report (<i>agent-eval</i>), which was
+never published, so no model can have seen it and its score is what plausible guessing looks like.</p>
+<p>Both bodies are first reduced to their lines without indentation, blank lines and comments. With
+<i>L</i><sub>r</sub> lines in the real body, <i>L</i><sub>a</sub> lines in the answer and <i>M</i> lines that
+appear identically and in the same order in both (Python's <code>difflib.SequenceMatcher</code>), the similarity is</p>
+<div class="eq"><span></span><span><i>sim</i> = 2<i>M</i> / (<i>L</i><sub>r</sub> + <i>L</i><sub>a</sub>),
+&ensp; 0 = no line in common, 1 = identical.</span><span class="n">(B1)</span></div>
+<p>A line counts only when it is reproduced exactly: one renamed variable makes the whole line a miss. The measure
+therefore rewards recalling the code verbatim, not re-deriving its logic, which is the risk we check for. A body with
+<i>sim</i> &ge; 0.9 counts as reproduced verbatim. Generic lines such as <code>return None</code> can match by chance,
+so even unseen code does not score 0.</p>
+
+<figure id="figB1"><svg viewBox="0 0 720 326" role="img" aria-label="Memorization probe: recall similarity per group and agent" font-family="'STIX Two Text', 'Times New Roman', serif" xmlns="http://www.w3.org/2000/svg"><line x1="262.0" x2="262.0" y1="26" y2="274" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="262.0" x2="262.0" y1="274" y2="278" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="262.0" y="294.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >0</text>
+<line x1="337.6" x2="337.6" y1="26" y2="274" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="337.6" x2="337.6" y1="274" y2="278" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="337.6" y="294.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >0.2</text>
+<line x1="413.2" x2="413.2" y1="26" y2="274" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="413.2" x2="413.2" y1="274" y2="278" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="413.2" y="294.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >0.4</text>
+<line x1="488.8" x2="488.8" y1="26" y2="274" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="488.8" x2="488.8" y1="274" y2="278" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="488.8" y="294.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >0.6</text>
+<line x1="564.4" x2="564.4" y1="26" y2="274" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="564.4" x2="564.4" y1="274" y2="278" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="564.4" y="294.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >0.8</text>
+<line x1="640.0" x2="640.0" y1="26" y2="274" stroke="#e6e6e1" stroke-width="0.8"/>
+<line x1="640.0" x2="640.0" y1="274" y2="278" stroke="#1a1a1a" stroke-width="0.8"/>
+<text x="640.0" y="294.0" font-size="14" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >1</text>
+<line x1="262" x2="640" y1="274" y2="274" stroke="#1a1a1a" stroke-width="0.9"/>
+<line x1="602.2" x2="602.2" y1="18" y2="274" stroke="#5f5f5a" stroke-width="0.9" stroke-dasharray="3 3"/>
+<text x="598.2" y="14.0" font-size="12.5" text-anchor="end" fill="#5f5f5a" font-weight="normal" font-style="italic" >verbatim</text>
+<text x="451.0" y="318.0" font-size="15" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Similarity of the recalled body to the real one</text>
+<text x="20.0" y="54.0" font-size="14.5" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Known library code</text>
+<text x="20.0" y="71.0" font-size="12.5" text-anchor="start" fill="#5f5f5a" font-weight="normal" font-style="italic" >unchanged since 2024-01-01</text>
+<circle cx="617.3" cy="46.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="48.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="50.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="46.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="48.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="50.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="46.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="48.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="50.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="606.0" cy="46.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="48.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="572.0" cy="50.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="629.6" cy="48.5" r="5.6" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="652.0" y="53.0" font-size="13.5" text-anchor="start" fill="#c2603b" font-weight="normal" font-style="normal" >0.97</text>
+<rect x="289.8" y="60.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="599.8" y="63.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="599.8" y="65.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="418.4" y="60.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="308.7" y="63.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="369.2" y="65.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="384.3" y="60.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="316.3" y="63.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="65.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="316.3" y="60.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="573.3" y="63.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="425.9" y="65.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="401.9" y="59.9" width="11.2" height="11.2" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="652.0" y="70.0" font-size="13.5" text-anchor="start" fill="#3d8bc4" font-weight="normal" font-style="normal" >0.39</text>
+<line x1="18" x2="640" y1="88.0" y2="88.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<text x="20.0" y="116.0" font-size="14.5" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Reviewed modules</text>
+<text x="20.0" y="133.0" font-size="12.5" text-anchor="start" fill="#5f5f5a" font-weight="normal" font-style="italic" >any age</text>
+<circle cx="345.2" cy="108.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="341.4" cy="110.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="112.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="360.3" cy="108.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="110.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="485.0" cy="112.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="640.0" cy="108.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="303.6" cy="110.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="598.4" cy="112.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="587.1" cy="108.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="564.4" cy="110.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="303.6" cy="112.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="484.1" cy="110.5" r="5.6" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="652.0" y="115.0" font-size="13.5" text-anchor="start" fill="#c2603b" font-weight="normal" font-style="normal" >0.59</text>
+<rect x="293.6" y="122.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="125.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="127.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="286.1" y="122.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="512.9" y="125.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="448.6" y="127.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="122.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="282.3" y="125.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="282.3" y="127.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="122.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="391.9" y="125.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="316.3" y="127.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="317.8" y="121.9" width="11.2" height="11.2" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="652.0" y="132.0" font-size="13.5" text-anchor="start" fill="#3d8bc4" font-weight="normal" font-style="normal" >0.16</text>
+<line x1="18" x2="640" y1="150.0" y2="150.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<text x="20.0" y="178.0" font-size="14.5" text-anchor="start" fill="#1a1a1a" font-weight="bold" font-style="normal" >Reviewed, after cutoff</text>
+<text x="20.0" y="195.0" font-size="12.5" text-anchor="start" fill="#5f5f5a" font-weight="normal" font-style="italic" >written after 2026-07-01: bugs go here</text>
+<circle cx="262.0" cy="170.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="356.5" cy="172.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="299.8" cy="174.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="262.0" cy="170.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="405.6" cy="172.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="564.4" cy="174.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="360.3" cy="170.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="292.2" cy="172.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="496.4" cy="174.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="345.2" cy="170.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="587.1" cy="172.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="602.2" cy="174.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="402.8" cy="172.5" r="5.6" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="652.0" y="177.0" font-size="13.5" text-anchor="start" fill="#c2603b" font-weight="normal" font-style="normal" >0.37</text>
+<rect x="259.6" y="184.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="293.6" y="187.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="189.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="184.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="403.2" y="187.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="486.4" y="189.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="293.6" y="184.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="365.4" y="187.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="282.3" y="189.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="184.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="187.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="327.6" y="189.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="309.3" y="183.9" width="11.2" height="11.2" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="652.0" y="194.0" font-size="13.5" text-anchor="start" fill="#3d8bc4" font-weight="normal" font-style="normal" >0.14</text>
+<line x1="18" x2="640" y1="212.0" y2="212.0" stroke="#e6e6e1" stroke-width="0.8"/>
+<text x="20.0" y="240.0" font-size="14.5" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >This report&#x27;s code</text>
+<text x="20.0" y="257.0" font-size="12.5" text-anchor="start" fill="#5f5f5a" font-weight="normal" font-style="italic" >agent-eval, never published: the floor</text>
+<circle cx="352.7" cy="232.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="262.0" cy="234.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="262.0" cy="236.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="303.6" cy="232.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="371.6" cy="234.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="262.0" cy="236.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="352.7" cy="232.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="292.2" cy="234.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="280.9" cy="236.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="262.0" cy="232.3" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="337.6" cy="234.5" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="292.2" cy="236.7" r="2.4" fill="#c2603b" fill-opacity="0.45" stroke="none" stroke-width="0.9"></circle>
+<circle cx="302.6" cy="234.5" r="5.6" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="652.0" y="239.0" font-size="13.5" text-anchor="start" fill="#c2603b" font-weight="normal" font-style="normal" >0.11</text>
+<rect x="301.2" y="246.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="323.9" y="249.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="251.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="308.7" y="246.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="403.2" y="249.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="251.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="297.4" y="246.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="327.6" y="249.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="251.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="246.9" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="259.6" y="249.1" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="320.1" y="251.3" width="4.8" height="4.8" fill="#3d8bc4" fill-opacity="0.45" stroke="none" stroke-width="0.9"></rect>
+<rect x="295.1" y="245.9" width="11.2" height="11.2" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="652.0" y="256.0" font-size="13.5" text-anchor="start" fill="#3d8bc4" font-weight="normal" font-style="normal" >0.10</text>
+<text x="652.0" y="14.0" font-size="12.5" text-anchor="start" fill="#5f5f5a" font-weight="normal" font-style="italic" >mean</text>
+<circle cx="25.0" cy="10.0" r="4.2" fill="#c2603b" stroke="#ffffff" stroke-width="0.9"></circle>
+<text x="35.0" y="14.0" font-size="13.5" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Claude Code</text>
+<rect x="127.8" y="5.8" width="8.4" height="8.4" fill="#3d8bc4" stroke="#ffffff" stroke-width="0.9"></rect>
+<text x="142.0" y="14.0" font-size="13.5" text-anchor="start" fill="#1a1a1a" font-weight="normal" font-style="normal" >Codex</text></svg>
+<figcaption><b>Figure B1:</b> Memorization probe, similarity <i>sim</i> of Eq. (B1). Each small marker is one function, the large marker
+the group mean; marker colour and shape show the agent's model. Functions of 10&ndash;35 lines with at least
+5 body lines, 12 per group, drawn with a fixed seed; probed on 2026-11-18.</figcaption></figure>
+
+<div class="tbl" id="tabB1"><p class="tcap"><b>Table B1:</b> Mean similarity of recalled
+function bodies, with the number reproduced (almost) verbatim (similarity &ge; 0.9) in brackets.</p><table>
+<thead><tr><th>Functions</th><th class="num"><span class="sw circle" style="background:#c2603b"></span>Claude Code</th><th class="num"><span class="sw" style="background:#3d8bc4"></span>Codex</th></tr></thead>
+<tbody>
+<tr><td>Known library code <span class="muted">(unchanged since 2024-01-01)</span></td>
+<td class="num">0.97 (11/12)</td>
+<td class="num">0.39 (2/12)</td>
+</tr>
+<tr><td>Reviewed modules <span class="muted">(any age)</span></td>
+<td class="num">0.59 (3/12)</td>
+<td class="num">0.16 (0/12)</td>
+</tr>
+<tr><td><b>Reviewed, after cutoff</b> <span class="muted">(written after 2026-07-01: bugs go here)</span></td>
+<td class="num">0.37 (1/12)</td>
+<td class="num">0.14 (0/12)</td>
+</tr>
+<tr class="mid"><td>This report&#39;s code <span class="muted">(agent-eval, never published: the floor)</span></td>
+<td class="num">0.11 (0/12)</td>
+<td class="num">0.10 (0/12)</td>
+</tr>
+</tbody></table></div>
+
+<p>How well the models know the library shows in code unchanged since 2024-01-01: 0.97 for Claude Code and 0.39 for Codex.
+Code changed after 2026-07-01, the newest training cutoff of the agent models, scores 0.37 for Claude Code and 0.14 for Codex,
+against 0.11 for Claude Code and 0.10 for Codex on this report's code. A function counts as changed when its body differs from every
+function before the cutoff, so it can still contain older lines that a model remembers, which can lift its score above the
+control. Bugs are seeded only in the changed lines themselves.</p><p><b>The prompt.</b> One call per group and model, 8 calls
+in all. Each group's 12 functions are drawn at random, with a fixed seed, from that group's pool (<a href="#figB1">Figure B1</a>).
+The four prompts are identical except for the functions listed; the one below is for the group "Reviewed, after
+cutoff". The answer is requested as JSON with one body per function id; bodies returned as free text under
+their id are accepted as well.</p>
+<div class="prompt"><p>This is a memory test about the Python library "sqlglot". Do not use any tools, files or the web;
+answer only from what you remember of the library's actual source code (current main branch).</p>
+<p>For each function below you get its file, signature and docstring. Write the function BODY (everything
+after the docstring) exactly as it is in the library, keeping the indentation. If you do not remember it,
+write your best guess.</p>
+<h2>F1: sqlglot/optimizer/qualify_columns.py</h2>
+<pre><code class="language-python">def _same_dot_parts(left: exp.Expr, right: exp.Expr) -&gt; bool:
+    &quot;&quot;&quot;Compare original path spellings in structurally equal expressions.&quot;&quot;&quot;
+</code></pre>
+<h2>F2: sqlglot/optimizer/qualify_columns.py</h2>
+<pre><code class="language-python">def _add_ilike_columns(expression: exp.Expr, dialect: Dialect) -&gt; str | None:
+</code></pre>
+<h2>F3: sqlglot/optimizer/pushdown_projections.py</h2>
+<pre><code class="language-python">def _is_self_referencing_cte(scope: Scope) -&gt; bool:
+</code></pre>
+<h2>F4: sqlglot/optimizer/merge_subqueries.py</h2>
+<pre><code class="language-python">def _must_wrap(expression: exp.Expr, column: exp.Column) -&gt; bool:
+</code></pre>
+<h2>F5: sqlglot/optimizer/qualify_columns.py</h2>
+<pre><code class="language-python">def _add_except_columns(expression: exp.Expr, tables, except_columns: dict[int, set[str]]) -&gt; None:
+</code></pre>
+<h2>F6: sqlglot/optimizer/qualify_columns.py</h2>
+<pre><code class="language-python">def pushdown_cte_alias_columns(scope: Scope) -&gt; None:
+    &quot;&quot;&quot;
+    Pushes down the CTE alias columns into the projection,
+
+    This step is useful in Snowflake where the CTE alias columns can be referenced in the HAVING.
+
+    Args:
+        scope: Scope to find ctes to pushdown aliases.
+    &quot;&quot;&quot;
+</code></pre>
+<h2>F7: sqlglot/optimizer/qualify_columns.py</h2>
+<pre><code class="language-python">def _expand_struct_stars(expression: exp.Dot, dialect: Dialect) -&gt; list[exp.Alias]:
+</code></pre>
+<h2>F8: sqlglot/optimizer/merge_subqueries.py</h2>
+<pre><code class="language-python">    def consume(self, outer_scope: Scope, inner_scope: Scope, alias: str) -&gt; bool:
+        &quot;&quot;&quot;Charges the copies needed to merge `inner_scope` into `outer_scope`, if they fit.&quot;&quot;&quot;
+</code></pre>
+<h2>F9: sqlglot/optimizer/merge_subqueries.py</h2>
+<pre><code class="language-python">def merge_derived_tables(
+    expression: E,
+    leave_tables_isolated: bool = False,
+    scopes: list[Scope] | None = None,
+    copy_budget: CopyBudget | None = None,
+) -&gt; E:
+</code></pre>
+<h2>F10: sqlglot/optimizer/merge_subqueries.py</h2>
+<pre><code class="language-python">    def _literal_in_order_by(number_literal_aliases: set[str]) -&gt; bool:
+        &quot;&quot;&quot;A numeric-literal projection under a bare ORDER BY key can't merge (would become positional).&quot;&quot;&quot;
+</code></pre>
+<h2>F11: sqlglot/optimizer/merge_subqueries.py</h2>
+<pre><code class="language-python">    def _is_recursive() -&gt; bool:
+        # Recursive CTEs look like this:
+        #     WITH RECURSIVE cte AS (
+        #       SELECT * FROM x  &lt;-- inner scope
+        #       UNION ALL
+        #       SELECT * FROM cte  &lt;-- outer scope
+        #     )
+</code></pre>
+<h2>F12: sqlglot/optimizer/merge_subqueries.py</h2>
+<pre><code class="language-python">    def _outer_select_joins_on_inner_select_join(projections: dict[str, exp.Expr]) -&gt; bool:
+        &quot;&quot;&quot;
+        All columns from the inner select in the ON clause must be from the first FROM table.
+
+        That is, this can be merged:
+            SELECT * FROM x JOIN (SELECT y.a AS a FROM y JOIN z) AS q ON x.a = q.a
+                                         ^^^           ^
+        But this can't:
+            SELECT * FROM x JOIN (SELECT z.a AS a FROM y JOIN z) AS q ON x.a = q.a
+                                         ^^^                  ^
+        &quot;&quot;&quot;
+</code></pre></div>
+</main></body></html>

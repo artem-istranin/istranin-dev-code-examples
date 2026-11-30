@@ -1,0 +1,28 @@
+# Feature build: implement a specified feature in a large, real application.
+# The agent gets Rocket.Chat at a pinned commit (installed and built, no history) and SPEC.md;
+# its changes come out as a patch, which hidden acceptance tests (one per requirement) and judges score.
+
+kind = "feature"  # see src/agent_eval/benchmark.py
+title = "Building a specified feature in a large application"
+short_title = "Feature build"
+description = "personal to-dos in Rocket.Chat, an open-source team chat with about 800,000 lines of TypeScript; the agent implements the feature from a written specification, and each implementation is scored with hidden acceptance tests, one per requirement, and by code review"
+citation = "Rocket.Chat Technologies Corp. Rocket.Chat: the communications platform that puts data protection first. https://github.com/RocketChat/Rocket.Chat (MIT licence for the code outside ee/)."
+
+prompt = "task.md"
+spec = "SPEC.md"
+time_limit_min = 90
+models = { codex = "gpt-6.2-sol" }  # a lighter Codex model than in the other benchmarks: gpt-6-astra used up the usage limit within one run
+
+[app]
+name = "rocket.chat"
+repo = "https://github.com/RocketChat/Rocket.Chat.git"
+docs = "https://developer.rocket.chat"
+commit = "62e0e5ac583d64690b8ac18a5834a18b50f4b0d7"  # develop on 2026-11-20
+image = "agent-eval-rocketchat"                       # built by `agent-eval build feature-build`
+dockerfile = "docker/rocketchat/Dockerfile"
+
+[sandbox]
+network = "model-apis"  # no internet except the agents' own APIs
+
+[output]
+patch = "changes.patch"
