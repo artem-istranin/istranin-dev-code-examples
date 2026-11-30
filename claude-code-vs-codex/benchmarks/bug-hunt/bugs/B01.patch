@@ -1,0 +1,65 @@
+diff --git a/sqlglot/optimizer/qualify_columns.py b/sqlglot/optimizer/qualify_columns.py
+index ebf5b3876..dd31381b2 100644
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -1168,6 +1168,7 @@ def _expand_stars(
+     rename_columns: dict[int, dict[str, str]] = {}
+     ilike_pattern: str | None = None
+ 
++    coalesced_columns = set()
+     dialect = resolver.dialect
+ 
+     if dialect.SUPPORTS_STRUCT_STAR_EXPANSION:
+@@ -1192,10 +1193,7 @@ def _expand_stars(
+ 
+     for expression in scope_expression.selects:
+         tables: list[str] = []
+-        is_unqualified_star = isinstance(expression, exp.Star)
+-        coalesced_columns = set()
+-
+-        if is_unqualified_star:
++        if isinstance(expression, exp.Star):
+             # Only a string literal ILIKE pattern can filter the expansion at optimization time
+             ilike = expression.args.get("ilike")
+             if ilike and not ilike.is_string:
+@@ -1242,7 +1240,7 @@ def _expand_stars(
+         start = len(new_selections)
+         # The selections of the USING columns, which go first, in order
+         using_selections: dict[str, exp.Expr | None] = (
+-            dict.fromkeys(using_columns) if is_unqualified_star else {}
++            dict.fromkeys(using_columns) if isinstance(expression, exp.Star) else {}
+         )
+ 
+         for table in tables:
+@@ -1344,11 +1342,7 @@ def _expand_stars(
+                     continue
+                 if ilike_pattern and not re.fullmatch(ilike_pattern, name, re.IGNORECASE):
+                     continue
+-                if (
+-                    is_unqualified_star
+-                    and name in using_column_tables
+-                    and table in using_column_tables[name]
+-                ):
++                if name in using_column_tables and table in using_column_tables[name]:
+                     coalesced_columns.add(name)
+                     # TODO (mypyc): use a separate variable to avoid reusing `tables` (list) with dict type
+                     using_tables = using_column_tables[name]
+diff --git a/tests/fixtures/optimizer/qualify_columns.sql b/tests/fixtures/optimizer/qualify_columns.sql
+index dc1846b52..b96e217c1 100644
+--- a/tests/fixtures/optimizer/qualify_columns.sql
++++ b/tests/fixtures/optimizer/qualify_columns.sql
+@@ -1067,13 +1067,7 @@ SELECT * FROM w, x JOIN y USING (b);
+ SELECT w.d AS d, w.e AS e, x.a AS a, COALESCE(x.b, y.b) AS b, y.c AS c FROM w AS w, x AS x JOIN y AS y ON x.b = y.b;
+ 
+ SELECT x.* FROM x JOIN y USING(b);
+-SELECT x.a AS a, x.b AS b FROM x AS x JOIN y AS y ON x.b = y.b;
+-
+-SELECT x.*, y.* FROM x JOIN y USING(b);
+-SELECT x.a AS a, x.b AS b, y.b AS b, y.c AS c FROM x AS x JOIN y AS y ON x.b = y.b;
+-
+-SELECT y.* FROM x LEFT JOIN y USING(b);
+-SELECT y.b AS b, y.c AS c FROM x AS x LEFT JOIN y AS y ON x.b = y.b;
++SELECT x.a AS a, COALESCE(x.b, y.b) AS b FROM x AS x JOIN y AS y ON x.b = y.b;
+ 
+ # dialect: duckdb
+ SELECT * FROM x LEFT JOIN y USING(b);

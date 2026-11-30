@@ -1,0 +1,57 @@
+diff --git a/sqlglot/optimizer/qualify_columns.py b/sqlglot/optimizer/qualify_columns.py
+index ebf5b3876..ed6aaf337 100644
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -796,11 +796,12 @@ def _convert_columns_to_dots(scope: Scope, resolver: Resolver) -> None:
+         if not root_resolver and not is_star and column.db and column_table in scope_sources:
+             root, field = column.parts[:2]
+             for candidate_resolver in itertools.chain((resolver,), resolver.outer_resolvers()):
+-                if root.name not in candidate_resolver.scope.selected_sources:
+-                    continue
+-                if field.name in candidate_resolver.get_source_columns(root.name):
++                if (
++                    root.name in candidate_resolver.scope.selected_sources
++                    and field.name in candidate_resolver.get_source_columns(root.name)
++                ):
+                     root_resolver = candidate_resolver
+-                break
++                    break
+         if (
+             column_table
+             and (column_table not in scope_sources or (is_star and column.db) or root_resolver)
+diff --git a/tests/test_optimizer.py b/tests/test_optimizer.py
+index f3fd18d9e..78cfa510f 100644
+--- a/tests/test_optimizer.py
++++ b/tests/test_optimizer.py
+@@ -592,31 +592,6 @@ class TestOptimizer(unittest.TestCase):
+                                     expected,
+                                 )
+ 
+-    def test_qualify_correlated_shadowed_struct_path(self):
+-        schema = {
+-            "customer": {"address": "STRUCT<state TEXT>"},
+-            "other": {"id": "INT"},
+-            "addresses": {"id": "INT", "state": "TEXT"},
+-        }
+-        query = (
+-            "SELECT (SELECT c.address.state FROM other AS c "
+-            "JOIN addresses AS address ON c.id = address.id) AS state "
+-            "FROM customer AS c"
+-        )
+-        qualified = qualify(parse_one(query), schema=schema, identify=False)
+-
+-        with duckdb.connect() as connection:
+-            connection.execute("CREATE TABLE customer (address STRUCT(state TEXT))")
+-            connection.execute("CREATE TABLE other (id INT)")
+-            connection.execute("CREATE TABLE addresses (id INT, state TEXT)")
+-            connection.execute("INSERT INTO customer VALUES ({'state': 'CA'})")
+-            connection.execute("INSERT INTO other VALUES (1)")
+-            connection.execute("INSERT INTO addresses VALUES (1, 'NY')")
+-            self.assertEqual(
+-                connection.execute(qualified.sql(dialect="duckdb")).fetchall(),
+-                connection.execute(query).fetchall(),
+-            )
+-
+     @patch("sqlglot.generator.logger")
+     def test_qualify_columns(self, logger):
+         self.assertEqual(

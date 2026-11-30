@@ -1,0 +1,146 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Claude Code and Codex on Everyday Developer Work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>/* The paper's look (see DESIGN.md). Inlined into every page, so each HTML file is self-contained. */
+:root { --ink:#1a1a1a; --muted:#5f5f5a; --rule:#1a1a1a; --hair:#c9c9c3; --desk:#d6d6d2; --link:#1f4e9c;
+  --hit:#d7ead9; --partial:#f6ebcc; --contra:#f4d3cf; }
+* { box-sizing:border-box }
+html { background:var(--desk) }
+body { margin:0; color:var(--ink); font:18px/1.5 'STIX Two Text','Times New Roman',serif;
+  font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased }
+::selection { background:#cfe0f3 }
+a { color:var(--link); text-decoration:none } a:hover { text-decoration:underline; text-underline-offset:2px }
+a:focus-visible { outline:1.5px solid var(--link); outline-offset:2px }
+.page { position:relative; max-width:920px; margin:40px auto; padding:76px 88px 88px; background:#fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.14), 0 14px 40px rgba(0,0,0,.16) }
+header { text-align:center; margin-bottom:34px }
+h1 { font-size:30px; line-height:1.34; font-weight:700; margin:0 auto 18px; max-width:700px; text-wrap:balance }
+.subtitle { font-size:20px; font-style:italic; margin:-6px 0 18px }
+.authors { font-size:18px } .affil { font-size:15.5px; color:var(--muted); margin-top:2px }
+.abstract { max-width:740px; margin:0 auto 40px; padding:16px 24px 6px; border:.8px solid var(--rule); font-size:16.5px; text-align:justify; hyphens:auto }
+.abstract h2 { text-align:center; font-size:17px; margin:0 0 8px }
+h2 { font-size:21px; margin:44px 0 12px } h3 { font-size:18px; margin:26px 0 8px }
+p { margin:0 0 12px; text-align:justify; hyphens:auto }
+.eq { display:grid; grid-template-columns:1fr auto 1fr; margin:14px 0 16px; font-size:18px } .eq .n { justify-self:end }
+figure { margin:28px 0 30px } figure svg { width:100%; height:auto; display:block }
+figcaption, .tcap { font-size:15.5px; line-height:1.45; text-align:justify; hyphens:auto }
+figcaption { margin-top:10px } .tcap { margin:0 0 8px }
+.tbl { overflow-x:auto; margin:26px 0 30px }
+table { border-collapse:collapse; margin:0 auto; font-size:15.5px; font-variant-numeric:tabular-nums lining-nums }
+table.wide { width:100% }
+thead th { border-top:1.6px solid var(--rule); border-bottom:.8px solid var(--rule); font-weight:600;
+  font-variant-caps:all-small-caps; letter-spacing:.04em; font-size:17px;
+  padding:7px 10px; text-align:left; white-space:nowrap }
+tbody td { padding:4px 10px; vertical-align:top }
+thead tr.group th { border-bottom:none; padding-bottom:0 } thead tr.group th[rowspan] { border-bottom:.8px solid var(--rule); vertical-align:bottom }
+thead tr.group + tr th { border-top:none } thead th.run { font-variant-caps:normal; padding-top:3px }
+tbody tr:last-child td { border-bottom:1.6px solid var(--rule) }
+tfoot td { padding:5px 10px; border-bottom:1.6px solid var(--rule); font-weight:600 }
+tfoot tr:not(:last-child) td { border-bottom:none }
+tbody tr.mid td { border-top:.8px solid var(--rule) }
+td.num, th.num { text-align:right } td.nw { white-space:nowrap } td.c, th.c { text-align:center }
+td.hit { background:var(--hit) } td.partial { background:var(--partial) } td.contradicted { background:var(--contra) }
+.sw { display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:1px }
+.sw.circle { border-radius:50% }
+.muted { color:var(--muted) } small { font-size:13.5px }
+ul.lim { padding-left:22px; margin:0 0 12px } ul.lim li { margin-bottom:6px; text-align:justify }
+.refs { font-size:15.5px } .refs p { padding-left:28px; text-indent:-28px }
+.prompt { font-size:15px; border:.8px solid var(--hair); padding:6px 22px 4px; background:#fbfbf9 }
+.prompt h1 { font-size:19px; text-align:left; margin:12px 0 } .prompt h2 { font-size:17px; margin:18px 0 6px }
+.prompt h3 { font-size:15.5px; margin:14px 0 6px } .prompt h4, .prompt h5, .prompt h6 { font-size:15px; margin:12px 0 4px }
+code, pre { font-family:'Courier Prime','Courier New',monospace; font-size:.88em }
+.prompt pre, .agent pre { white-space:pre-wrap; background:#f4f4f1; padding:10px; line-height:1.4 }
+.prompt table { margin:12px 0 14px }
+.agent { border:.8px solid var(--hair); padding:10px 30px 20px; font-size:16px }
+.agent img { max-width:100%; display:block; margin:10px auto }
+.agent h1 { font-size:22px; text-align:left } .agent h2 { font-size:18px; margin-top:26px }
+.agent h3 { font-size:16px; margin:18px 0 6px } .agent h4 { font-size:15px }
+.back { font-size:15px; margin:-40px 0 34px }
+@media (max-width:760px) {
+  .page { margin:0; padding:36px 16px 48px; box-shadow:none }
+  body { font-size:17px } h1 { font-size:25px }
+  .agent { padding:6px 12px 14px }
+}</style></head>
+<body><main class="page">
+<header><h1>Claude Code and Codex on Everyday Developer Work</h1>
+<div class="subtitle">3 benchmarks, one setup</div>
+<div class="authors">agent-eval</div><div class="affil">introduction · 24 November 2026</div></header>
+
+<p>Comparisons of coding agents usually ask them to build an application from scratch, yet day-to-day team work looks
+different: making sense of data someone else collected, finding the bugs in code that already exists, adding a feature
+to a large codebase that has its own rules. We compare Claude Code and Codex on 3 such tasks, each on real data or
+real open-source code, under the same conditions for both agents (<a href="#tab1">Table 1</a>).</p>
+
+<figure id="fig1"><svg viewBox="0 0 776 104" role="img" aria-label="Pipeline: task, agent, output, scoring, paper" font-family="'STIX Two Text', 'Times New Roman', serif" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9" fill="none" stroke="#1a1a1a" stroke-width="1.2"/></marker></defs><rect x="8" y="14" width="136" height="78" rx="5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="8.5" y="14.5" width="135" height="22" rx="4.5" fill="#eef4f3"/>
+<text x="76.0" y="31.0" font-size="16" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="italic" >Task</text>
+<text x="76.0" y="59.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >benchmark folder</text>
+<text x="76.0" y="78.0" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >prompt + inputs</text>
+<line x1="147" x2="160" y1="53.0" y2="53.0" stroke="#1a1a1a" stroke-width="0.9" marker-end="url(#arrow)"/>
+<rect x="164" y="14" width="136" height="78" rx="5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="164.5" y="14.5" width="135" height="22" rx="4.5" fill="#eef4f3"/>
+<text x="232.0" y="31.0" font-size="16" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="italic" >Agent</text>
+<text x="232.0" y="59.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >Docker sandbox</text>
+<text x="232.0" y="78.0" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >Claude Code, Codex</text>
+<line x1="303" x2="316" y1="53.0" y2="53.0" stroke="#1a1a1a" stroke-width="0.9" marker-end="url(#arrow)"/>
+<rect x="320" y="14" width="136" height="78" rx="5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="320.5" y="14.5" width="135" height="22" rx="4.5" fill="#eef4f3"/>
+<text x="388.0" y="31.0" font-size="16" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="italic" >Output</text>
+<text x="388.0" y="59.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >what it made</text>
+<text x="388.0" y="78.0" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >transcript, time, tokens</text>
+<line x1="459" x2="472" y1="53.0" y2="53.0" stroke="#1a1a1a" stroke-width="0.9" marker-end="url(#arrow)"/>
+<rect x="476" y="14" width="136" height="78" rx="5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="476.5" y="14.5" width="135" height="22" rx="4.5" fill="#eef4f3"/>
+<text x="544.0" y="31.0" font-size="16" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="italic" >Scoring</text>
+<text x="544.0" y="59.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >tests or judges</text>
+<text x="544.0" y="78.0" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >one judge per vendor</text>
+<line x1="615" x2="628" y1="53.0" y2="53.0" stroke="#1a1a1a" stroke-width="0.9" marker-end="url(#arrow)"/>
+<rect x="632" y="14" width="136" height="78" rx="5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.9"/>
+<rect x="632.5" y="14.5" width="135" height="22" rx="4.5" fill="#eef4f3"/>
+<text x="700.0" y="31.0" font-size="16" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="italic" >Paper</text>
+<text x="700.0" y="59.0" font-size="14.5" text-anchor="middle" fill="#1a1a1a" font-weight="normal" font-style="normal" >one per benchmark</text>
+<text x="700.0" y="78.0" font-size="13" text-anchor="middle" fill="#5f5f5a" font-weight="normal" font-style="normal" >results, limitations</text></svg>
+<figcaption><b>Figure 1:</b> The contract every benchmark follows. Only the task changes between benchmarks; agents,
+sandbox and the way results are reported stay the same.</figcaption></figure>
+
+<p>A benchmark folder defines the task: one prompt, identical for both agents, and its inputs. The agent works
+headless in a Docker container that holds only those inputs, and the run records everything the agent did, how long
+it took and how many tokens it used. The output is then scored, by tests wherever possible and otherwise by model
+judges, and each benchmark has its own paper with the results.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> The benchmarks, in the order they were run. Each title
+links to its paper.</p><table class="wide">
+<thead><tr><th>Benchmark</th><th>The agent delivers</th><th>Scored by</th><th class="num">Time limit</th>
+<th class="num">Runs per agent</th></tr></thead><tbody>
+<tr><td style="white-space:nowrap"><a href="eda.html" title="Exploratory data analysis of e-commerce tracking data">EDA</a></td>
+<td>a written analysis with plots</td><td>golden answers and a rubric, each graded by two model judges</td>
+<td class="num">45 min</td>
+<td class="num">4</td></tr>
+<tr><td style="white-space:nowrap"><a href="bug-hunt.html" title="Finding seeded bugs in a real library by review and testing">Bug hunt</a></td>
+<td>tests and a written review</td><td>its tests, run against each planted bug; no model involved</td>
+<td class="num">45 min</td>
+<td class="num">4</td></tr>
+<tr><td style="white-space:nowrap"><a href="feature-build.html" title="Building a specified feature in a large application">Feature build</a></td>
+<td>a change to the application</td><td>hidden tests, one per requirement, and a blind code review by two model judges</td>
+<td class="num">90 min</td>
+<td class="num">1</td></tr>
+</tbody></table></div>
+
+<h2>Same conditions for both agents</h2><ul class="lim">
+<li><span class="sw circle" style="background:#c2603b"></span>Claude Code runs opus at high effort, CLI version 2.1.325.</li>
+<li><span class="sw" style="background:#3d8bc4"></span>Codex runs gpt-6-astra at high effort, CLI version 0.169.0 (in the feature build benchmark gpt-6.2-sol, a lighter model, because the flagship model reached the
+account's usage limit).</li>
+<li><b>Isolated.</b> Each agent works alone, with every permission, inside its container, and sees neither this
+repository, nor the answers, nor other runs. Web search is switched off; where the task is code, the container has no
+internet at all, only a gateway to the agent's own model API.</li>
+<li><b>One run at a time.</b> Runs go one after another, never in parallel, so agents do not compete for the machine
+or a rate limit.</li>
+<li><b>Subscriptions, not API bills.</b> We model a developer on a monthly plan, where usage limits, not money, are the
+constraint, so the papers report minutes and tokens rather than dollars.</li>
+<li><b>One judge per vendor.</b> Where a model judges, one Claude and one OpenAI model judge independently, and both
+are shown, since a judge may favour its own vendor's agent.</li>
+<li><b>Few runs.</b> One to four runs per agent and benchmark: the results describe what happened, they are not
+statistically conclusive.</li>
+</ul>
+</main></body></html>

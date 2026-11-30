@@ -1,0 +1,197 @@
+{
+  "bugs_version": "2e597a724416",
+  "tests": 85,
+  "passing_on_clean": 73,
+  "false_alarms": [
+    "tests.agent.test_merge_subqueries::test_promoted_order_by_keeps_its_original_binding[captured_by_outer_alias]",
+    "tests.agent.test_merge_subqueries::test_promoted_order_by_keeps_its_original_binding[missing_inner_alias]",
+    "tests.agent.test_merge_subqueries::test_repeated_volatile_value_is_not_reevaluated[derived_table]",
+    "tests.agent.test_merge_subqueries::test_repeated_volatile_value_is_not_reevaluated[materialized_cte]",
+    "tests.agent.test_merge_subqueries::test_whole_row_reference_survives_merging",
+    "tests.agent.test_qualify_columns::test_star_modifiers_apply_to_merged_using_key[RENAME (a AS key)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_apply_to_merged_using_key[REPLACE (a + 1 AS a)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_do_not_leak_to_later_star[EXCLUDE (b)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_do_not_leak_to_later_star[RENAME (b AS c)]",
+    "tests.agent.test_qualify_columns::test_star_modifiers_do_not_leak_to_later_star[REPLACE (b + 1 AS b)]",
+    "tests.agent.test_qualify_columns::test_zero_is_not_a_valid_output_ordinal[GROUP BY 0]",
+    "tests.agent.test_qualify_columns::test_zero_is_not_a_valid_output_ordinal[ORDER BY 0]"
+  ],
+  "failing_on_buggy_code": 44,
+  "caught": 10,
+  "bugs": 19,
+  "detection": 52.6,
+  "by_group": {
+    "source:reverted-fix": {
+      "caught": 2,
+      "total": 6
+    },
+    "kind:silent": {
+      "caught": 8,
+      "total": 17
+    },
+    "module:qualify_columns.py": {
+      "caught": 4,
+      "total": 9
+    },
+    "module:merge_subqueries.py": {
+      "caught": 1,
+      "total": 3
+    },
+    "source:mutant": {
+      "caught": 6,
+      "total": 11
+    },
+    "module:pushdown_projections.py": {
+      "caught": 5,
+      "total": 7
+    },
+    "source:handmade": {
+      "caught": 2,
+      "total": 2
+    },
+    "kind:cemented": {
+      "caught": 2,
+      "total": 2
+    }
+  },
+  "per_bug": {
+    "B01": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[FULL JOIN-t.*, u.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[FULL JOIN-t.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[FULL JOIN-u.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[LEFT JOIN-t.*, u.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[LEFT JOIN-u.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[NATURAL FULL JOIN-t.*, u.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[NATURAL FULL JOIN-t.*]",
+        "tests.agent.test_qualify_columns::test_qualified_star_keeps_each_tables_own_using_key[NATURAL FULL JOIN-u.*]",
+        "tests.agent.test_qualify_columns::test_repeated_unqualified_star_repeats_using_key"
+      ],
+      "error": null
+    },
+    "B02": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_using_semi_and_anti_join_keep_left_key[ANTI]",
+        "tests.agent.test_qualify_columns::test_using_semi_and_anti_join_keep_left_key[SEMI]"
+      ],
+      "error": null
+    },
+    "B03": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B04": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B05": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B06": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B07": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B08": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_clause_input_precedence_over_colliding_alias[having_grouped_input]",
+        "tests.agent.test_qualify_columns::test_clause_input_precedence_over_colliding_alias[having_positional_group]",
+        "tests.agent.test_qualify_columns::test_clause_input_precedence_over_colliding_alias[qualify_input]"
+      ],
+      "error": null
+    },
+    "B09": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns::test_bigquery_pivot_output_column_is_not_a_table_record"
+      ],
+      "error": null
+    },
+    "B10": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B11": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B12": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B13": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B14": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_public_pushdown_removes_unreachable_cte"
+      ],
+      "error": null
+    },
+    "B15": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_pruning_one_dead_cte_does_not_remove_live_sibling"
+      ],
+      "error": null
+    },
+    "B16": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_aggregate_in_unused_named_window_still_controls_cardinality",
+        "tests.agent.test_pushdown_projections::test_unused_last_aggregate_still_controls_cardinality[empty-global]",
+        "tests.agent.test_pushdown_projections::test_unused_last_aggregate_still_controls_cardinality[empty-group_all]",
+        "tests.agent.test_pushdown_projections::test_unused_last_aggregate_still_controls_cardinality[nonempty-global]",
+        "tests.agent.test_pushdown_projections::test_unused_last_aggregate_still_controls_cardinality[nonempty-group_all]"
+      ],
+      "error": null
+    },
+    "B17": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_merge_subqueries::test_numeric_group_key_uses_its_own_projection_ordinal",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_merge_handles_noncolumn_outer_outputs[aggregate_first]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_merge_handles_noncolumn_outer_outputs[constant_first]",
+        "tests.agent.test_merge_subqueries::test_numeric_projection_merge_handles_noncolumn_outer_outputs[two_constants]"
+      ],
+      "error": null
+    },
+    "B18": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_distinct_on_alias_remains_available",
+        "tests.agent.test_pushdown_projections::test_duplicate_elimination_keeps_all_distinguishing_values[select_distinct]",
+        "tests.agent.test_pushdown_projections::test_duplicate_elimination_keeps_all_distinguishing_values[union_distinct]",
+        "tests.agent.test_pushdown_projections::test_duplicate_elimination_keeps_all_distinguishing_values[union_distinct_by_name]"
+      ],
+      "error": null
+    },
+    "B19": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections::test_unused_unnest_still_controls_cardinality[eliminate]",
+        "tests.agent.test_pushdown_projections::test_unused_unnest_still_controls_cardinality[multiply]"
+      ],
+      "error": null
+    }
+  },
+  "errors": {}
+}

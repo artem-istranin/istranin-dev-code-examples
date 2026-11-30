@@ -1,0 +1,160 @@
+{#- The paper of a code benchmark (benchmark.toml has a [target]): data/runs/<benchmark>.html.
+    All numbers come from report.code_paper_context(). -#}
+{% extends "base.html.j2" %}
+{% from "macros.html.j2" import swatch, ref, prompt %}
+{% set t = bench.target %}
+{% set n_bugs = bugs|length %}
+{% set plural = "s" if max_n != 1 else "" %}
+
+{% block title %}{{ bench.title }}: {{ names }}{% endblock %}
+
+{% block body %}
+<header><h1>{{ names }} on Everyday Developer Work</h1>
+<div class="subtitle">{{ bench.title }}</div>
+<div class="authors">agent-eval</div><div class="affil">benchmark <i>{{ bench.name }}</i> · {{ date }}</div></header>
+
+<section class="abstract"><h2>Abstract</h2><p>We compare {{ names }} on reviewing and testing code that already
+exists. Each agent reviews three modules (about 2,900 lines) of <i>{{ t.package }}</i> <a href="#ref1">[1]</a>, an
+open-source Python library of about 88,000 lines that reads and rewrites SQL, into which we planted {{ n_bugs }} bugs, and writes tests for them. The
+library's own tests pass with every bug in place, and neither model knows the reviewed code by heart. Each agent
+works alone in an identical, isolated container that can reach only its own model's API. We then run the tests
+each agent wrote against the library with one planted bug at a time and count the bugs they catch.
+{% for a in agents %}
+{% if a.n %}
+{{ a.label }} ({{ a.model }}, {{ a.effort }} effort; <i>n</i>&nbsp;=&nbsp;{{ a.n }} run{{ "s" if a.n != 1 }}) caught
+<b>{{ a.detection_mean|num(0) }}%</b> of the bugs on average, in {{ a.minutes|num(1) }} min per run.
+{% else %}
+{{ a.label }} has no scored runs yet.
+{% endif %}
+{% endfor %}
+With at most {{ max_n }} run{{ plural }} per agent, these results are descriptive, not statistically conclusive.</p></section>
+
+{# ------------------------------------------------------------------ 1 Setup #}
+<h2>1&ensp;Setup</h2>
+<p><b>What the agents review.</b> The agents work on <a href="{{ t.repo|replace(".git", "") }}"><i>{{ t.package }}</i></a>
+and review {{ t.modules|length }} of its modules:
+{% for m in t.modules %}<code>{{ m }}</code>{{ ", " if not loop.last else "." }}{% endfor %}</p>
+{% if t.explain %}<div class="explain">{{ t.explain|markdown }}</div>{% endif %}
+
+<p><b>One fixed version.</b> Every agent gets the same code: version <code>{{ t.commit[:10] }}</code> of the library
+({{ commit_date }}) with all planted bugs added. The agents get the source code without its version history and
+changelog, so they cannot look up how a bug was fixed. Each bug is stored as a separate patch file in
+<i>benchmarks/{{ bench.name }}/bugs/</i> (bug set <code>{{ version }}</code>), so the exact code the agents saw
+can be rebuilt from the library's public history and these files alone.</p>
+
+<p><b>Planted bugs.</b> Without internet access, a model can only know code that existed when its training data was collected. The vendors
+give this <i>training cutoff</i> as {{ model_cutoffs }}.
+Every bug therefore sits in code written after {{ cutoff_date }}, which neither model can have seen{% if memo %}; a
+memorization check confirms that neither model can write that code from memory (<a href="#appB">Appendix B</a>){% endif %}. The
+{{ n_bugs }} bugs are of three kinds ({{ ref("tab", 1) }}). <i>Real bugs</i> are fixes that the {{ t.package }}
+developers made after that date, undone again together with the tests that came with each fix. <i>Small
+changes</i>, also called mutants, change one operator or value, for example <code>and</code> into <code>or</code>,
+in that newer code. <i>Hand-made</i> bugs are mistakes a
+developer could make, such as forgetting one case. Every bug changes the result of some query, yet the library's
+own tests still pass with every bug in place: for {{ kinds.silent }} bugs no existing test covers the case, and for
+the other {{ kinds.cemented }} the existing tests were updated to expect the wrong result, as a developer does who
+accepts whatever output a change produces.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> Planted bugs by kind and module.</p><table>
+<thead><tr><th>Kind</th>{% for m in t.modules %}<th class="num">{{ m.rsplit("/", 1)[-1].removesuffix(".py") }}</th>{% endfor %}<th class="num">All</th></tr></thead>
+<tbody>
+{% for label, n in sources.items() %}
+<tr><td>{{ label }}</td>{% for m in t.modules %}<td class="num">{{ bug_rows|selectattr("source", "equalto", label)|selectattr("module", "equalto", m.rsplit("/", 1)[-1])|list|length }}</td>{% endfor %}<td class="num">{{ n }}</td></tr>
+{% endfor %}
+<tr class="mid"><td>All</td>{% for m in t.modules %}<td class="num">{{ bug_rows|selectattr("module", "equalto", m.rsplit("/", 1)[-1])|list|length }}</td>{% endfor %}<td class="num">{{ n_bugs }}</td></tr>
+</tbody></table></div>
+
+<p><b>Isolation.</b> Each agent runs alone, with every permission, inside a Docker container: an isolated
+environment that sees only the agent's working folder. The container cannot reach the internet. A gateway lets
+through the agent's own model API and nothing else, so the agent cannot download the original library or search
+the web. Every address an agent tried to reach is logged with the run. The setup all benchmarks share is described in
+the <a href="index.html">introduction</a>.</p>
+
+<p><b>Scoring.</b> After a run we take the tests the agent wrote and run them, again without internet, once on the
+original library and once on the original library with a single planted bug, for every bug. A bug counts as
+caught when some test passes on the original and fails with that bug; the score is the share of the {{ n_bugs }} bugs
+caught. A test that already fails on the original either expects something the library does not do, or has found a
+real problem in {{ t.package }} itself. Such a test cannot catch a planted bug and does not change the score; we only
+report how many each run wrote ({{ ref("tab", 2) }}). Scoring only runs tests; no AI model judges it.</p>
+
+
+{# ------------------------------------------------------------------ 2 Results #}
+<h2>2&ensp;Results</h2>
+{% if runs %}
+<p>{{ ref("fig", 1) }} shows the share of bugs each agent caught, overall and per kind of bug; {{ ref("tab", 2) }}
+lists every run and {{ ref("tab", 3) }} every bug.
+{% for u in unfinished %}
+{{ "Not counted: " if loop.first }}a {{ u.agent }} run that stopped after {{ u.minutes|num(1) }} min ({{ u.reason }}){{ ";" if not loop.last else "." }}
+{% endfor %}
+</p>
+
+<figure id="fig1">{{ figures.detection }}
+<figcaption><b>Figure 1:</b> (<b>a</b>) Share of the {{ n_bugs }} planted bugs caught by an agent's tests. (<b>b</b>) The
+same per kind of bug. Bars show the mean, markers single runs, whiskers the range.</figcaption></figure>
+
+<div class="tbl" id="tab2"><p class="tcap"><b>Table 2:</b> Runs. <i>Fail on original</i>: tests that already fail on the
+library without bugs. The last rows give each agent's mean over its runs.</p><table>
+<thead><tr><th>Run</th><th class="num">Min</th><th class="num">Output tokens (k)</th><th class="num">Tests</th>
+<th class="num">Caught</th><th class="num">Fail on original</th></tr></thead>
+<tbody>
+{% for r in runs %}
+<tr><td style="white-space:nowrap">{{ swatch(r.agent, label=False) }} {{ r.label }}</td><td class="num">{{ r.minutes|num(1) }}</td>
+<td class="num">{{ r.tokens.output|num(0) }}</td><td class="num">{{ r.tests }}</td><td class="num">{{ r.caught }}/{{ r.bugs }}</td>
+<td class="num">{{ r.upstream_failures|length }}</td></tr>
+{% endfor %}
+</tbody><tfoot>
+{% for m in run_means %}
+<tr><td class="nw">{{ swatch(m.agent) }} mean</td><td class="num">{{ m.minutes|num(1) }}</td>
+<td class="num">{{ m.output|num(0) }}</td><td class="num">{{ m.tests|num(0) }}</td>
+<td class="num">{{ m.caught|num(1) }}/{{ m.bugs }} ({{ m.detection|num(0) }}%)</td>
+<td class="num">{{ m.upstream_failures|num(1) }}</td></tr>
+{% endfor %}
+</tfoot></table></div>
+
+<div class="tbl" id="tab3"><p class="tcap"><b>Table 3:</b> Every planted bug and the runs whose tests caught it (●),
+one column per run, coloured by agent. * the library's existing tests were updated to expect this bug. Real bugs
+link to the fix the {{ t.package }} developers made.</p>
+<table class="wide"><thead>
+<tr class="group"><th rowspan="2">Bug</th><th rowspan="2">Kind</th><th rowspan="2">Module</th><th rowspan="2">What is wrong</th>
+{% for a in agents if a.n %}<th colspan="{{ a.n }}" class="num" title="{{ a.label }}">{{ swatch(a, label=a.n > 2) }}</th>{% endfor %}</tr>
+<tr>{% for a in agents if a.n %}{% for r in a.runs %}<th class="run num">{{ loop.index }}</th>{% endfor %}{% endfor %}</tr>
+</thead><tbody>
+{% for b in bug_rows %}
+<tr><td>{{ b.id }}</td><td><small>{{ b.short }}{{ "*" if b.kind == "cemented" }}</small></td><td><small>{{ b.module.split("_")[0] }}</small></td>
+<td><small>{% if b.url %}<a href="{{ b.url }}">{{ b.what }}</a>{% else %}{{ b.what }}{% endif %}</small></td>
+{% for a in agents if a.n %}{% for caught in b.by_agent[a.key] %}<td class="num">{{ "●" if caught else "·" }}</td>{% endfor %}{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<p>No runs have been scored on this bug set yet.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ 3 Limitations #}
+<h2>3&ensp;Limitations</h2><ul class="lim">
+<li><b>Few runs.</b> With at most {{ max_n }} run{{ plural }} per agent, differences can be noise; what an agent looks at
+first varies a lot from run to run.</li>
+<li><b>Only tests count.</b> A bug an agent describes in its review but does not cover with a failing test is not counted.</li>
+<li><b>Most planted bugs are ours.</b> Only the {{ sources.values()|first }} real bugs come from the library's history;
+small changes and hand-made mistakes may be easier or harder to find than bugs people really make.</li>
+<li><b>Tests that fail on the original are not judged.</b> They do not change the score; only their number is
+reported ({{ ref("tab", 2) }}), whether they expect something wrong or found a real problem in the library.</li>
+<li><b>One library, one task.</b> This is one kind of everyday work; it is not a verdict on the agents overall.</li>
+</ul>
+
+<h2>References</h2><div class="refs"><p id="ref1">[1] {{ bench.citation|urlize }}</p>
+<p>[2] agent-eval: benchmark definition in <i>benchmarks/{{ bench.name }}/</i> (task, target, seeded bugs).</p></div>
+
+<h2>A&ensp;Task prompt</h2><p>The prompt below was given verbatim to every agent.</p>
+{{ prompt(bench.prompt) }}
+
+{% if memo %}
+<h2 id="appB">B&ensp;Memorization check</h2>
+{% with fig_n="B1", tab_n="B1", eq_n="B1" %}{% include "memorization.html.j2" %}{% endwith %}
+<p><b>The prompt.</b> One call per group and model, {{ memo.groups|length * memo.models|length }} calls
+in all. Each group's {{ memo.n }} functions are drawn at random, with a fixed seed, from that group's pool (<a href="#figB1">Figure B1</a>).
+The four prompts are identical except for the functions listed; the one below is for the group "Reviewed, after
+cutoff". The answer is requested as JSON with one body per function id; bodies returned as free text under
+their id are accepted as well.</p>
+{{ prompt(memo.example_prompt) }}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -436,7 +436,7 @@
+                         for node in alias_expr.find_all(exp.Column)
+                     )
+             prefer_column = precedence in (AliasPrecedence.SOURCE, AliasPrecedence.MERGED_SOURCE)
+-            if table and precedence == AliasPrecedence.GROUPED_SOURCE:
++            if table and precedence != AliasPrecedence.GROUPED_SOURCE:
+                 prefer_column = (
+                     isinstance(column.find_ancestor(exp.AggFunc, exp.Having), exp.AggFunc)
+                     or (table.name, column.name) in grouped_columns

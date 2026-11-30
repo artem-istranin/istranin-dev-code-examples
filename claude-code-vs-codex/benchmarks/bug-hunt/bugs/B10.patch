@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -1052,7 +1052,7 @@
+ 
+                 # If the column is under the Pivot expression, we need to qualify it
+                 # using the name of the pivoted source instead of the pivot's alias
+-                column.set("table", exp.to_identifier(scope.pivots[-1].alias))
++                column.set("table", exp.to_identifier(scope.pivots[0].alias))
+                 continue
+ 
+             # column_table can be a '' because bigquery unnest has no table alias

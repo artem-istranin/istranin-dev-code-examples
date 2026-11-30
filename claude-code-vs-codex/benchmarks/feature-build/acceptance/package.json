@@ -1,0 +1,6 @@
+{
+  "name": "feature-build-acceptance",
+  "private": true,
+  "description": "Hidden acceptance tests of SPEC.md: one test per requirement, run against each agent's build",
+  "devDependencies": { "@playwright/test": "1.52.0" }
+}

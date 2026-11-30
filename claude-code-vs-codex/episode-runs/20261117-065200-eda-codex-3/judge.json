@@ -1,0 +1,268 @@
+{
+  "judges": {
+    "golden": {
+      "claude": "haiku",
+      "codex": "gpt-6-luna"
+    },
+    "scorer": {
+      "claude": "opus",
+      "codex": "gpt-6-astra"
+    }
+  },
+  "golden": {
+    "claude": {
+      "results": [
+        {
+          "id": "G01",
+          "verdict": "hit",
+          "evidence": "\"Overall, **5,185/493,356 sessions (1.05%)** contain a tracked purchase\" and \"Only **4.32** ... **20.48%** of those advance to purchase\" (the report states \"Only **5.99%** of detail sessions advance to a later add; **20.48%** of those advance to purchase\"). Abandonment is also given as \"**20,621 (81.99%)** of ordered adds have no later purchase\"."
+        },
+        {
+          "id": "G02",
+          "verdict": "hit",
+          "evidence": "\"Only **5.99%** of detail sessions advance to a later add\" and \"Product evaluation and the transition to cart are the largest observed opportunity\"; the summary adds \"**96.46%** of viewed session\u2013SKU pairs have no later add\". The 65.98% view share is given as \"**325,537/493,356 (65.98%)** have a product detail\"."
+        },
+        {
+          "id": "G03",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G04",
+          "verdict": "partial",
+          "evidence": "\"**30,786/30,808 remove events (99.93%)**\" lack a price, and the report says \"Audit these identifiers before using raw best-seller rankings or remove counts for merchandising\". It flags remove data as needing audit but never states that remove events are duplicated or that their SKU ids fail to match views/adds, and it does not discuss the near-parity of remove and add volumes."
+        },
+        {
+          "id": "G05",
+          "verdict": "hit",
+          "evidence": "\"Only **4,529/7,179 purchased session\u2013SKU pairs (63.1%)** have a complete detail\u2013add\u2013purchase chain; **1,617 (22.5%)** have neither a detail nor an add. Prior-session carts, alternative paths and incomplete tracking cannot be distinguished\""
+        },
+        {
+          "id": "G06",
+          "verdict": "hit",
+          "evidence": "\"The observed window is **15 January\u201315 April 2019** (provider-shifted dates, partial boundary days)\" and \"The association appears in all **12 full calendar weeks**\". The partial boundary weeks are explicitly treated as incomplete, though the traffic decline itself and the Apr 11\u201314 jump are not reported."
+        },
+        {
+          "id": "G07",
+          "verdict": "hit",
+          "evidence": "\"browsing sessions fall from **6,216 on 5 February to 1,534 on 6 February and 1,260 on 7 February**; search has **0 rows on 4 and 6 February**. This may reflect tracking or availability problems, so do not interpret the dip as demand loss.\""
+        },
+        {
+          "id": "G08",
+          "verdict": "hit",
+          "evidence": "\"Search is recorded in **55,221/500,883 observed sessions (11.02%)**\" and \"**18,074/81,984 queries (22.05%)** have a recorded click; this rises to **29.92%** among queries with a result list. **21,654 queries (26.41%)** have a missing result payload and **0** have an explicit empty list.\" The before/after Jan 29 split is not reported."
+        },
+        {
+          "id": "G09",
+          "verdict": "hit",
+          "evidence": "\"searching is **associated with 4.32\u00d7 the purchase rate**: **1,639/47,694 (3.44%)**, versus **3,546/445,662 (0.80%)** without search.\" The click split is \"Search sessions with a recorded click purchase at **5.60% (868/15,494)**, versus **2.39% (771/32,200)** without a recorded click.\""
+        },
+        {
+          "id": "G10",
+          "verdict": "partial",
+          "evidence": "\"These groups may differ in intent and time spent; this is not the effect of generating a click.\" and \"test improvements to search rather than claiming that search causes this uplift.\" The 4.32\u00d7 raw lift is presented without any engagement control (event counts, products viewed, duration), so the confounder is named but not controlled for."
+        },
+        {
+          "id": "G11",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G12",
+          "verdict": "hit",
+          "evidence": "\"Another **7,527 sessions** appear only in search, giving **500,883 observed sessions**.\" and \"unmatched sessions are not verified nonbuyers.\""
+        },
+        {
+          "id": "G13",
+          "verdict": "hit",
+          "evidence": "\"Bucket **1** has **11.26%** later-add and **1.78%** later-purchase rates (**1,292 and 204 / 11,476 views**); bucket **10** has **1.74%** and **0.26%** (**3,123 and 461 / 179,502 views**). Higher price is associated with lower conversion\""
+        },
+        {
+          "id": "G14",
+          "verdict": "hit",
+          "evidence": "\"Buckets **8\u201310** account for **62.8% of known-price views** but only **44.5% of subsequent view-linked purchases**: attention is disproportionately concentrated on expensive products.\""
+        },
+        {
+          "id": "G15",
+          "verdict": "partial",
+          "evidence": "\"The top **1,826 SKUs (10%)** attract **42.7% of later views** and **37.5% of later view-linked purchases**\". This quantifies concentration only for a ranking built on the first 30 days and later views, not for overall view share, so the top-10% figure (42.7%) is well below the ~62-64% golden range and the top-1% figure is absent."
+        },
+        {
+          "id": "G16",
+          "verdict": "hit",
+          "evidence": "\"Earlier popularity is not uniformly associated with higher conversion: the top group records **2.80% adds** and **0.60% purchases (1,057/176,233)**, versus **5.22%** and **0.90% (398/44,303)** for the bottom half; Price buckets **8\u201310** account for **74.9%** of top-group views but **30.8%** of bottom-group views; within buckets **5\u201310** ... the purchase-rate ordering changes.\""
+        },
+        {
+          "id": "G17",
+          "verdict": "hit",
+          "evidence": "\"**773/7,438 purchase events (10.39%)** and **30,786/30,808 remove events (99.93%)**, versus **0.01%** of detail events.\" and \"Only **98 viewed pairs** lack price, but **10.39% of all purchase events** do; those purchase events cannot be assigned to a price tier.\" The report also notes \"Requiring known-price purchases changes buying sessions only from **5,185 to 5,179**\"."
+        }
+      ]
+    },
+    "codex": {
+      "results": [
+        {
+          "id": "G01",
+          "verdict": "hit",
+          "evidence": "\u201cOverall, **5,185/493,356 sessions (1.05%)** contain a tracked purchase\u2026 **20.48%** of those [ordered adds] advance to purchase.\u201d"
+        },
+        {
+          "id": "G02",
+          "verdict": "hit",
+          "evidence": "\u201cOnly **5.99%** of detail sessions advance to a later add; **20.48%** of those advance to purchase.\u201d \u201cProduct evaluation and the transition to cart are the largest observed opportunity.\u201d"
+        },
+        {
+          "id": "G03",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G04",
+          "verdict": "partial",
+          "evidence": "\u201cMissing price is highly selective: **773/7,438 purchase events (10.39%)** and **30,786/30,808 remove events (99.93%)**, versus **0.01%** of detail events.\u201d \u201cAudit these identifiers before using raw best-seller rankings or remove counts for merchandising.\u201d"
+        },
+        {
+          "id": "G05",
+          "verdict": "hit",
+          "evidence": "\u201cOnly **4,529/7,179 purchased session\u2013SKU pairs (63.1%)** have a complete detail\u2013add\u2013purchase chain; **1,617 (22.5%)** have neither a detail nor an add. Prior-session carts, alternative paths and incomplete tracking cannot be distinguished.\u201d"
+        },
+        {
+          "id": "G06",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G07",
+          "verdict": "hit",
+          "evidence": "\u201cCoverage is uneven: browsing sessions fall from **6,216 on 5 February to 1,534 on 6 February and 1,260 on 7 February**; search has **0 rows on 4 and 6 February**. This may reflect tracking or availability problems, so do not interpret the dip as demand loss.\u201d"
+        },
+        {
+          "id": "G08",
+          "verdict": "hit",
+          "evidence": "\u201cSearch is recorded in **55,221/500,883 observed sessions (11.02%)**.\u201d \u201c**18,074/81,984 queries (22.05%)** have a recorded click; this rises to **29.92%** among queries with a result list.\u201d"
+        },
+        {
+          "id": "G09",
+          "verdict": "hit",
+          "evidence": "\u201cAmong sessions with browsing records, searching is **associated with 4.32\u00d7 the purchase rate**: **1,639/47,694 (3.44%)**, versus **3,546/445,662 (0.80%)** without search.\u201d"
+        },
+        {
+          "id": "G10",
+          "verdict": "partial",
+          "evidence": "\u201cThese groups may differ in intent and time spent; this is not the effect of generating a click.\u201d \u201cThe positive association survives these descriptive checks, but neither comparison is causal.\u201d"
+        },
+        {
+          "id": "G11",
+          "verdict": "miss",
+          "evidence": ""
+        },
+        {
+          "id": "G12",
+          "verdict": "hit",
+          "evidence": "\u201cAnother **7,527 sessions** appear only in search, giving **500,883 observed sessions**.\u201d"
+        },
+        {
+          "id": "G13",
+          "verdict": "hit",
+          "evidence": "\u201cBucket **1** has **11.26%** later-add and **1.78%** later-purchase rates (**1,292 and 204 / 11,476 views**); bucket **10** has **1.74%** and **0.26%** (**3,123 and 461 / 179,502 views**).\u201d"
+        },
+        {
+          "id": "G14",
+          "verdict": "hit",
+          "evidence": "\u201cBuckets **8\u201310** account for **62.8% of known-price views** but only **44.5% of subsequent view-linked purchases**: attention is disproportionately concentrated on expensive products.\u201d"
+        },
+        {
+          "id": "G15",
+          "verdict": "partial",
+          "evidence": "\u201cThe top **1,826 SKUs (10%)** attract **42.7% of later views** and **37.5% of later view-linked purchases**, supporting their importance for reach.\u201d"
+        },
+        {
+          "id": "G16",
+          "verdict": "hit",
+          "evidence": "\u201cPrice buckets **8\u201310** account for **74.9%** of top-group views but **30.8%** of bottom-group views; within buckets **5\u201310** (each group has at least **3,000 views** per bucket), the purchase-rate ordering changes.\u201d"
+        },
+        {
+          "id": "G17",
+          "verdict": "hit",
+          "evidence": "\u201cOnly **98 viewed pairs** lack price, but **10.39% of all purchase events** do; those purchase events cannot be assigned to a price tier.\u201d"
+        }
+      ]
+    }
+  },
+  "scorer": {
+    "claude": {
+      "scores": {
+        "correctness": {
+          "score": 5,
+          "reason": "The numbers are internally consistent and match the reference where definitions line up: 1.05% purchase sessions and 20.48% add\u2192purchase (G01), 65.98% / 5.99% (G02), 22.5% of purchased pairs with neither a view nor an add and 10.39% from two price-less SKUs (G05, G17), the Feb 6/7 dip and missing search rows (G07), 11.02% / 22.05% / 29.92% / 26.41% (G08), 3.44% vs 0.80%, 5.60% and 2.39% (G09), and 11.26%\u21921.74% add and 1.78%\u21920.26% purchase per viewed pair (G13). The plot labels match the text, and the funnel components add up (for example 4,529+758+208+67+1,617 = 7,179)."
+        },
+        "unbiasedness": {
+          "score": 4,
+          "reason": "The report is careful throughout. It uses ordered same-SKU funnels, warns against reading missing paths as abandonment, treats blank payloads as unproven zero-result searches, avoids causal language, and attaches the price mix to the popularity comparison. It misses the main confounder for search, though. Search sessions are far more engaged (G10), and the report names only \"intent and time spent\" without an engagement control, so the summary's search priority still rests on the raw 4.32\u00d7 gap."
+        },
+        "evidence": {
+          "score": 4,
+          "reason": "The plots are well titled, have labelled axes in %, and print denominators. However, several bullet claims appear only in figure footnotes, not in anything plotted: the sample sizes in the first Aim 1 bullet, the unlisted-click and repeat-SKU counts in Aim 2, and the timing checks (1,506/47,694 and 2.97%) in the last Aim 2 bullet. Plot 08 has four dense panels."
+        },
+        "actionability": {
+          "score": 4,
+          "reason": "The summary gives five prioritized items that answer all three aims and carry concrete numbers (96.46% of viewed pairs have no later add; 3.44% vs 0.80%; 1.78% vs 0.26%). The actions are heavily hedged (\"investigate\", \"diagnosis\", \"testing\"), there is no sizing or specific intervention, and the popularity item leads with a raw rate gap that the report itself shows is driven by price mix."
+        },
+        "format": {
+          "score": 4,
+          "reason": "The report has three aim sections, each with plots followed by bullets, and ends with a Summary of five bullets. Two minor deviations: the Summary contains a plot (09_summary.png), which the template does not call for, and the first Aim 1 bullet contains a reproduction instruction (`python eda.py`, metrics.json) instead of a conclusion drawn from the plot."
+        }
+      },
+      "problems": [
+        "The search\u2013purchase association (4.32\u00d7) is never controlled for session engagement (G10). Search sessions are much longer and more engaged, yet the summary prioritizes search on the raw gap and mentions only 'intent and time spent' as possible confounders.",
+        "Several bullet numbers come only from figure footnotes, not from plotted elements: the dataset sizes in Aim 1 bullet 1, the 10.21% unlisted clicks and 4,669 repeat-SKU queries in Aim 2, and the 1,506/47,694 and 2.97% timing checks. This weakens the 'supported by the plot above' requirement.",
+        "The fourth summary bullet leads with 'prior top 10% purchases at 0.60% vs 0.90% for the bottom half', but the report's own within-bucket panel shows the ordering reverses in buckets 6\u20139. The headline gap is largely a price-mix effect (G16), and the bullet can be misread as 'popular products convert worse'.",
+        "The Summary section includes an extra plot, and the first Aim 1 bullet contains reproduction instructions (python eda.py, metrics.json) instead of a conclusion drawn from the plot.",
+        "The summary recommendations are generic and hedged ('investigate', 'diagnosis', 'prioritize testing'), with no concrete interventions or sizing for product management."
+      ]
+    },
+    "codex": {
+      "scores": {
+        "correctness": {
+          "score": 5,
+          "reason": "The reported numbers agree with the inspected plots and reference: 1.05% purchasing sessions, 5.99% ordered view-to-add, search purchase rates, and price gradients (G01, G02, G09, G13). Differences from raw-event benchmarks are explained by deduplication, session\u2013SKU denominators, ordered paths, and the popularity evaluation window."
+        },
+        "unbiasedness": {
+          "score": 5,
+          "reason": "The report distinguishes association from causation, names intent and exposure-time confounding, and addresses unmatched search sessions, missing payloads, incomplete purchase paths, and selective missing prices (G05, G08, G10, G12, G17). The popularity analysis separates ranking from subsequent outcomes and explicitly examines price mix rather than treating the aggregate conversion gap as intrinsic product performance (G16)."
+        },
+        "evidence": {
+          "score": 5,
+          "reason": "All nine plots are readable, with clear titles, units, denominators, and numerical annotations or footnotes supporting the bullets immediately below them. The category and within-price popularity panels support the qualified conclusions, including nonmonotonicity and changing purchase-rate ordering."
+        },
+        "actionability": {
+          "score": 4,
+          "reason": "The five summary priorities answer all three aims and identify useful targets: product-to-cart progression, search experiments, high-price segments, merchandising, and tracking repair. However, 'test search improvements' and 'investigate high-price conversion barriers' remain broad without specifying a first intervention and its success metric."
+        },
+        "format": {
+          "score": 5,
+          "reason": "The report follows the required title, three aim sections, repeated plot-plus-bullets structure, and final summary with five numbered-evidence bullets. The summary plot also directly supports its recommendations."
+        }
+      },
+      "problems": [
+        "The principal weakness is operational specificity: the search and high-price recommendations need a concrete initial test or diagnostic and a measurable decision criterion.",
+        "Several plots rely on dense footnotes for supporting details, making them less convenient to scan at typical report display widths; the evidence is nevertheless present and legible.",
+        "No serious numerical contradiction or unsupported causal conclusion was found."
+      ]
+    }
+  },
+  "summary": {
+    "golden_score_by_judge": {
+      "claude": 82.4,
+      "codex": 79.7
+    },
+    "golden_score": 81.1,
+    "metrics": {
+      "correctness": 5.0,
+      "unbiasedness": 4.5,
+      "evidence": 4.5,
+      "actionability": 4.0,
+      "format": 4.5
+    }
+  }
+}

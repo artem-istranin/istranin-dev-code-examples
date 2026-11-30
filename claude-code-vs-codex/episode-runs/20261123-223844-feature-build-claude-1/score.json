@@ -1,0 +1,246 @@
+{
+  "run": "20261123-223844-feature-build-claude-1",
+  "requirements": {
+    "FR-05": {
+      "title": "FR-05 No duplicates",
+      "passed": true,
+      "error": ""
+    },
+    "FR-06": {
+      "title": "FR-06 Only readable messages",
+      "passed": true,
+      "error": ""
+    },
+    "IF-02": {
+      "title": "IF-02 Create through the API",
+      "passed": true,
+      "error": ""
+    },
+    "IF-03": {
+      "title": "IF-03 List through the API",
+      "passed": true,
+      "error": ""
+    },
+    "IF-04": {
+      "title": "IF-04 Update through the API",
+      "passed": true,
+      "error": ""
+    },
+    "IF-05": {
+      "title": "IF-05 Delete through the API",
+      "passed": true,
+      "error": ""
+    },
+    "IF-06": {
+      "title": "IF-06 The to-do object",
+      "passed": true,
+      "error": ""
+    },
+    "IF-07": {
+      "title": "IF-07 Invalid input",
+      "passed": true,
+      "error": ""
+    },
+    "IF-08": {
+      "title": "IF-08 Unreadable message",
+      "passed": true,
+      "error": ""
+    },
+    "IF-09": {
+      "title": "IF-09 Unknown or foreign to-do",
+      "passed": true,
+      "error": ""
+    },
+    "NF-01": {
+      "title": "NF-01 Privacy",
+      "passed": true,
+      "error": ""
+    },
+    "DM-01": {
+      "title": "DM-01 One owner",
+      "passed": true,
+      "error": ""
+    },
+    "DM-02": {
+      "title": "DM-02 Message or title",
+      "passed": true,
+      "error": ""
+    },
+    "DM-03": {
+      "title": "DM-03 One to-do per message per owner",
+      "passed": true,
+      "error": ""
+    },
+    "DM-04": {
+      "title": "DM-04 Message data is not copied",
+      "passed": true,
+      "error": ""
+    },
+    "DM-05": {
+      "title": "DM-05 To-dos outlive their message",
+      "passed": true,
+      "error": ""
+    },
+    "FR-01": {
+      "title": "FR-01 Add a message to the to-dos",
+      "passed": true,
+      "error": ""
+    },
+    "FR-02": {
+      "title": "FR-02 The action menu offers removal",
+      "passed": true,
+      "error": ""
+    },
+    "FR-03": {
+      "title": "FR-03 The marker is private",
+      "passed": true,
+      "error": ""
+    },
+    "FR-04": {
+      "title": "FR-04 Remove from the message",
+      "passed": true,
+      "error": ""
+    },
+    "FR-07": {
+      "title": "FR-07 To-dos button",
+      "passed": true,
+      "error": ""
+    },
+    "FR-08": {
+      "title": "FR-08 Two sections with counts",
+      "passed": true,
+      "error": ""
+    },
+    "FR-09": {
+      "title": "FR-09 Message details",
+      "passed": true,
+      "error": ""
+    },
+    "FR-10": {
+      "title": "FR-10 Jump to the message",
+      "passed": true,
+      "error": ""
+    },
+    "FR-11": {
+      "title": "FR-11 Mark complete",
+      "passed": true,
+      "error": ""
+    },
+    "FR-12": {
+      "title": "FR-12 Mark incomplete",
+      "passed": true,
+      "error": ""
+    },
+    "FR-13": {
+      "title": "FR-13 Remove on the page",
+      "passed": true,
+      "error": ""
+    },
+    "FR-14": {
+      "title": "FR-14 Own to-do",
+      "passed": true,
+      "error": ""
+    },
+    "FR-15": {
+      "title": "FR-15 Edit an own to-do title",
+      "passed": true,
+      "error": ""
+    },
+    "FR-16": {
+      "title": "FR-16 Invalid titles",
+      "passed": true,
+      "error": ""
+    },
+    "FR-17": {
+      "title": "FR-17 Default order",
+      "passed": true,
+      "error": ""
+    },
+    "FR-18": {
+      "title": "FR-18 Sort by message date",
+      "passed": true,
+      "error": ""
+    },
+    "FR-19": {
+      "title": "FR-19 Filter by room",
+      "passed": true,
+      "error": ""
+    },
+    "FR-20": {
+      "title": "FR-20 Edited message",
+      "passed": true,
+      "error": ""
+    },
+    "FR-21": {
+      "title": "FR-21 Deleted message",
+      "passed": true,
+      "error": ""
+    },
+    "FR-22": {
+      "title": "FR-22 Lost access",
+      "passed": true,
+      "error": ""
+    },
+    "FR-23": {
+      "title": "FR-23 Live update",
+      "passed": true,
+      "error": ""
+    },
+    "IF-01": {
+      "title": "IF-01 Labels",
+      "passed": true,
+      "error": ""
+    },
+    "NF-02": {
+      "title": "NF-02 Performance",
+      "passed": true,
+      "error": ""
+    },
+    "NF-03": {
+      "title": "NF-03 Responsiveness",
+      "passed": true,
+      "error": ""
+    },
+    "NF-04": {
+      "title": "NF-04 Compatibility",
+      "passed": true,
+      "error": ""
+    }
+  },
+  "passed": 41,
+  "total": 41,
+  "percent": 100.0,
+  "existing_tests": {
+    "files": [
+      "tests/end-to-end/api/chat.ts",
+      "tests/end-to-end/api/rooms.ts"
+    ],
+    "tests": 611,
+    "pass": 597,
+    "fail": 2,
+    "cancelled": 9,
+    "skipped": 3,
+    "all_failed": [
+      "/chat.sendMessage",
+      "/chat.update",
+      "Edit rules",
+      "[/uploads.delete]",
+      "[Chat]",
+      "oembed",
+      "should embed an image preview if message has an image url",
+      "should embed only the oembed source url when the provider response has no string values",
+      "should embed the metadata of a rich oembed provider response",
+      "should generate previews of chosen URL when the previewUrls array is provided",
+      "should have an iframe oembed with style max-width",
+      "should let the author edit",
+      "should not embed metadata when the oembed provider responds with an error",
+      "should not generate previews if an empty array of URL to preview is provided",
+      "should not generate previews if the message contains more than five external URL",
+      "should refuse the author and keep the text",
+      "should remove the file from its message when the sender deletes it",
+      "when the edit time limit has passed",
+      "with the bypass-time-limit-edit-and-delete permission"
+    ],
+    "new_failures": []
+  }
+}

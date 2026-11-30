@@ -1,0 +1,169 @@
+{
+  "bugs_version": "2e597a724416",
+  "tests": 38,
+  "passing_on_clean": 37,
+  "false_alarms": [
+    "tests.agent.test_qualify_columns.TestQualifyColumns::test_natural_join_matches_natural_inner_join"
+  ],
+  "failing_on_buggy_code": 17,
+  "caught": 8,
+  "bugs": 19,
+  "detection": 42.1,
+  "by_group": {
+    "source:reverted-fix": {
+      "caught": 0,
+      "total": 6
+    },
+    "kind:silent": {
+      "caught": 6,
+      "total": 17
+    },
+    "module:qualify_columns.py": {
+      "caught": 2,
+      "total": 9
+    },
+    "module:merge_subqueries.py": {
+      "caught": 1,
+      "total": 3
+    },
+    "source:mutant": {
+      "caught": 6,
+      "total": 11
+    },
+    "module:pushdown_projections.py": {
+      "caught": 5,
+      "total": 7
+    },
+    "source:handmade": {
+      "caught": 2,
+      "total": 2
+    },
+    "kind:cemented": {
+      "caught": 2,
+      "total": 2
+    }
+  },
+  "per_bug": {
+    "B01": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B02": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B03": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B04": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B05": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B06": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B07": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns.TestQualifyColumns::test_postgres_natural_join_star_puts_common_columns_first"
+      ],
+      "error": null
+    },
+    "B08": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_qualify_columns.TestQualifyColumns::test_duckdb_having_prefers_grouped_column_over_alias",
+        "tests.agent.test_qualify_columns.TestQualifyColumns::test_duckdb_qualified_queries_preserve_results",
+        "tests.agent.test_qualify_columns.TestQualifyColumns::test_postgres_having_prefers_source_column"
+      ],
+      "error": null
+    },
+    "B09": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B10": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B11": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B12": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B13": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_corresponding_by_column_list_is_not_pruned"
+      ],
+      "error": null
+    },
+    "B14": {
+      "caught": false,
+      "by": [],
+      "error": null
+    },
+    "B15": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_prune_with_remove_ctes_only_removes_unused_cte"
+      ],
+      "error": null
+    },
+    "B16": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_constant_next_to_aggregate_keeps_single_row",
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_optimize_preserves_results"
+      ],
+      "error": null
+    },
+    "B17": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_merge_subqueries.TestMergeSubqueries::test_numeric_literal_group_by_ordinal_with_leading_unrelated_column",
+        "tests.agent.test_merge_subqueries.TestMergeSubqueries::test_numeric_literal_in_group_by_becomes_its_own_ordinal"
+      ],
+      "error": null
+    },
+    "B18": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_distinct_rows_preserved",
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_keeps_all_projections_under_distinct",
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_keeps_all_projections_under_union_distinct",
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_union_distinct_rows_preserved"
+      ],
+      "error": null
+    },
+    "B19": {
+      "caught": true,
+      "by": [
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_explode_is_kept",
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_optimize_preserves_results",
+        "tests.agent.test_pushdown_projections.TestPushdownProjections::test_set_returning_function_is_kept"
+      ],
+      "error": null
+    }
+  },
+  "errors": {}
+}

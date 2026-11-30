@@ -1,0 +1,175 @@
+# Golden answers for the EDA task, computed on data/eda-sample (10% of sessions).
+# Numbers come from benchmarks/eda/golden_queries.py. The judge only sees this file and the report.
+#
+# How they were made: drafted with the help of Claude Fable 5.2 and GPT Astra 6.2 (both with high
+# reasoning), checked with SQL against the sample, and reviewed by hand. Two independent AI reviews
+# (data/docs/eda/ai-review-*.md) led to v2 (2026-11-18): the repeat-views item removed, G02, G07 and G16 added,
+# most statements corrected, ids renumbered in aim order (old -> new table in SCRATCHPAD.md).
+#
+# kind:   "finding" = a business insight, "pitfall" = a data-quality or bias trap
+# weight: 3 = must have, 2 = important, 1 = nice to have
+#
+# Scoring: hit = 1, partial = 0.5, miss = 0, contradicted = -2 (x weight).
+# Living list: after reviewing runs, add verified new findings agents discover
+# (then re-score old runs with `agent-eval judge eda --again`).
+# accept: guidance for the judge on what counts as a hit (numbers can differ a bit
+#         because of reasonable definition choices)
+
+# ---------- Aim 1: Funnel ----------
+
+[[golden]]
+id = "G01"
+title = "Conversion and cart abandonment"
+aim = 1
+kind = "finding"
+weight = 3
+statement = "About 1.05% of sessions contain a purchase and about 4.3% contain an add-to-cart; only about 21% of sessions with an add-to-cart also contain a purchase (~79% have no recorded purchase in the session, i.e. cart abandonment)."
+accept = "Hit: a session purchase rate of 0.9-1.2% (or 1.3-1.7% if the report explicitly restricts to sessions with product views or interactions) AND a cart-to-purchase or abandonment figure close to 21% / 79% (strictly ordered variants around 20% also count). Partial: a cart figure built differently without saying so, e.g. 24% = purchasing sessions / add-to-cart sessions."
+
+[[golden]]
+id = "G02"
+title = "Biggest loss is view to add"
+aim = 1
+kind = "finding"
+weight = 3
+statement = "About 66% of sessions view a product (34% never do). Only about 6% of product-viewing sessions add to cart (6.1% nested; 6.5% as add sessions / view sessions; 5.9% in strict time order), versus about 21% of add-to-cart sessions that purchase, so the largest loss in the funnel is between viewing and adding (~94% lost), not at checkout."
+accept = "Hit: reports the view-to-add step (about 5.5-7%, any stated definition such as sessions, ordered sessions or same-SKU pairs) AND identifies it as the largest loss. Partial: gives the stage numbers without saying which loss is largest. Contradicted: names cart-to-purchase or checkout as the largest loss."
+
+[[golden]]
+id = "G03"
+title = "Deeper sessions convert more"
+aim = 1
+kind = "finding"
+weight = 2
+statement = "Most sessions are very short (median 3 events, ~19% single-event), and conversion rises steeply with session depth: ~0.1% for sessions with at most 5 events vs ~10% for sessions with more than 30 events (still ~0.2% vs ~8% when only events before the purchase are counted, so it is not just the purchase adding events). By products viewed: 0.8% at 1 product, 2.0% at 3-5, 4.8% at 10-19, 7.1% at 20+."
+accept = "Hit: states that sessions are short AND that deeper sessions convert much more, with any depth measure (events, products viewed, duration, page views) and numbers consistent with that measure. Partial: only one of the two parts."
+
+[[golden]]
+id = "G04"
+title = "Unreliable remove events"
+aim = 1
+kind = "pitfall"
+weight = 2
+statement = "Remove events cannot be read as a removal rate: there are almost as many remove events (30.8k) as add events (32.8k); they repeat (~69% of remove events directly follow another remove, counting product events only), and they use a different SKU id scheme (only 25 of 4,703 removed SKUs ever appear in a view or add; 99.9% have no price). So removals cannot be analysed by product or price."
+accept = "Hit: notices that remove events are unreliable for either reason (duplicate firing / inflated counts, or SKU ids that do not match views and adds) and does not read them as a true removal rate. Contradicted: reports a removal or cart-drop rate from remove events as a real behaviour."
+
+[[golden]]
+id = "G05"
+title = "Purchase tracking gaps"
+aim = 1
+kind = "pitfall"
+weight = 2
+statement = "Purchase tracking has gaps: ~14% of purchasing sessions have no add-to-cart event, and ~22% of purchase events are for products not viewed or added in the same session. About 10% of purchase events come from two SKU ids that are never viewed or added anywhere; for the other products the share not viewed or added in the session is ~14%. Reading: carts carried over between sessions or tracking loss; the two SKU ids are likely non-product line items such as shipping or fees."
+accept = "Mentions purchases without a preceding add-to-cart (or without a product view) in the same session as a tracking / session-definition issue."
+
+[[golden]]
+id = "G06"
+title = "Traffic decline, partial weeks"
+aim = 1
+kind = "finding"
+weight = 1
+statement = "Weekly sessions fall roughly by half from late January (~59k/week in the sample) to late March (~26k/week) while weekly conversion stays around 0.8-1.3% in full weeks. The data runs from Tuesday Jan 15 to 04:00 UTC on Apr 15, so the first and the last calendar week are partial. Apr 11-14 are complete days with genuinely higher rates (1.57% purchase, 7.0% add vs 0.96% and 4.0% from Mar 14 to Apr 10); the cause is unknown."
+accept = "Describes the traffic decline with roughly stable conversion, or explicitly treats the partial first / last week as incomplete. Reporting the Apr 11-14 jump is correct. Contradicted: reads the volume of a partial week as a real drop or spike in traffic."
+
+[[golden]]
+id = "G07"
+title = "Tracking outage in early February"
+aim = 1
+kind = "pitfall"
+weight = 1
+statement = "Tracking breaks in early February: browsing has ~1.5k and ~1.3k sessions on Feb 6 and 7 (normally ~6k), Feb 6 has 0 adds; the search file has no rows on Feb 4 and 6. Excluding these days barely moves the headline rates."
+accept = "Notices the early-February gap (any of the affected days) in daily or weekly series and treats it as a tracking problem, not shopper behaviour."
+
+# ---------- Aim 2: Search ----------
+
+[[golden]]
+id = "G08"
+title = "Search usage and click-through"
+aim = 2
+kind = "finding"
+weight = 3
+statement = "Only ~10% of sessions use search (9.7% of browsing sessions, 11% of session ids across both files). ~22% of searches have a recorded click (~30% of those with a result list); the click rate jumps on Jan 29 from ~11% to ~26% while the blank-list share stays flat. ~26% of searches have a blank result list (a null field, never an explicit empty list); 23 of them still have clicks, and sessions with only blank-list searches convert at 3.0% vs 2.1% for sessions with results but no click. Reading: the Jan 29 jump is a logging change, and blank lists are not proven zero-result searches."
+accept = "Hit: search usage share around 9-11% of sessions AND a click-through figure of 20-30% with its definition stated (or the before/after split). Partial: only usage or only click-through. Reading blank lists as zero-result searches earns nothing extra."
+
+[[golden]]
+id = "G09"
+title = "Raw search conversion gap"
+aim = 2
+kind = "finding"
+weight = 3
+statement = "Sessions with search convert much better in raw terms: ~3.4% vs ~0.8% for sessions without search (~4x). Split by clicks: 0.80% without search, 2.4% with search but no click, 5.6% with a clicked search result."
+accept = "Reports a search vs no-search conversion comparison with a roughly 4x gap (3-5x), or the three-way split no search / search without click / search with click with numbers in that range."
+
+[[golden]]
+id = "G10"
+title = "Search lift and engagement"
+aim = 2
+kind = "pitfall"
+weight = 3
+statement = "Search sessions are much more engaged (median 8 vs 2 events), so the raw ~4x lift cannot be credited to search. What engagement control does depends on the measure: standardised by event-count buckets the gap shrinks to ~1.6x (search sessions even convert lower at 1-5 events); standardised by products-viewed buckets it stays ~4.4x (3.7x when weighted to the search-session mix). Whole-session engagement includes activity after the search or purchase, so no such control makes the lift causal."
+accept = "Hit: compares search vs no-search within or standardised by an engagement measure (events, products viewed, duration, ...), reports the result in either direction with numbers consistent with that measure, AND interprets it as association, not causation. Partial: names engagement / self-selection as a confounder without controlling for it, or only says 'correlation is not causation'. Contradicted: presents the raw or adjusted lift as the effect of search, or claims search causes higher conversion."
+
+[[golden]]
+id = "G11"
+title = "Click position bias"
+aim = 2
+kind = "finding"
+weight = 1
+statement = "Clicks concentrate on the top results: counting the first clicked result per search, position 1 gets ~4.3k clicks, roughly double position 2 (~2.4k); counting every click gives ~7.4k vs ~4.6k. Top positions also get more exposure, so this is not purely an effect of rank."
+accept = "Shows or states that search clicks concentrate on the top positions, with any stated counting method."
+
+[[golden]]
+id = "G12"
+title = "Search sessions missing from browsing"
+aim = 2
+kind = "pitfall"
+weight = 1
+statement = "About 14% of sessions in the search file (7.5k of 55k) do not appear in the browsing file, so joining the two files loses some searches."
+accept = "Notices incomplete overlap between search and browsing sessions."
+
+# ---------- Aim 3: Products and price ----------
+
+[[golden]]
+id = "G13"
+title = "Price vs add-to-cart"
+aim = 3
+kind = "finding"
+weight = 3
+statement = "Add-to-cart per product view falls at every price step: ~10.9% in price bucket 1 vs ~1.75% in bucket 10; purchases per view fall overall from ~2.4% to ~0.3% (not strictly: bucket 6 is slightly above bucket 5). These are event ratios per detail view; per viewed session-product pair with a later action the rates are ~11.3% to ~1.7% (add) and ~1.8% to ~0.26% (purchase). Purchases per add show no price trend (15-24% in every bucket), so the price gradient is in view-to-add, not in add-to-purchase."
+accept = "Hit: shows add-to-cart or purchase rate falling with price bucket, with numbers in roughly this range, using any stated unit (event ratios per view, or session-product conversion such as ~11.3% vs ~1.7%). Do not require the purchase trend to be strictly monotonic."
+
+[[golden]]
+id = "G14"
+title = "Attention on expensive products"
+aim = 3
+kind = "finding"
+weight = 2
+statement = "Despite converting worst, expensive products get most of the attention: price buckets 8-10 receive ~63% of all product detail views (every bucket has a similar number of SKUs, so this is not a catalog-size effect)."
+accept = "Notes that views concentrate in high price buckets (mismatch between attention and conversion)."
+
+[[golden]]
+id = "G15"
+title = "Long-tail product demand"
+aim = 3
+kind = "finding"
+weight = 2
+statement = "Demand is long-tailed: the top 1% of viewed products get ~22% of detail views and the top 10% get ~64% (about 20% / 62% when counted per session-product pair)."
+accept = "Quantifies product popularity concentration in roughly this range (Pareto / Lorenz style)."
+
+[[golden]]
+id = "G16"
+title = "Popularity confounded by price"
+aim = 3
+kind = "pitfall"
+weight = 3
+statement = "Popular products convert worse per view: the top 10% of products by views get ~2.9 adds and ~0.6 purchases per 100 views vs ~4.3 and ~0.8 for the rest. But they are also more expensive (mean price bucket ~8.1 vs ~5.4). Within a price group the gap almost disappears (buckets 8-10: ~2.3% vs ~2.4% add per view), and weighted to the same price mix both groups get ~3.4 adds per 100 views. The raw gap is a price-mix effect."
+accept = "Hit: relates popularity to add or purchase rate AND controls for price (or names price mix as the explanation). Partial: reports the raw relation only. Contradicted: claims popular products convert better per view, or presents the raw gap as an effect of popularity itself."
+
+[[golden]]
+id = "G17"
+title = "Missing catalog metadata"
+aim = 3
+kind = "pitfall"
+weight = 2
+statement = "Catalog metadata is incomplete: ~52% of catalog rows have no price bucket, and so do ~16% of the SKU ids in browsing events, but almost all of those occur only in remove events (99.9% of removes lack a price). Two purchase-only SKU ids make up ~10% of purchase events without a price. Only 12 of 25,236 viewed products (0.05%), ~0.01% of product views and ~0.1% of add-to-carts lack a price, so price analyses of viewed products are effectively complete. Reading: the two purchase-only ids are likely non-product line items."
+accept = "Hit: mentions the missing price buckets AND correctly assesses their impact on the price analysis (e.g. negligible for views / adds, or quantifies what share of the analysed events is affected). Saying ~10% of purchase events cannot be priced is fine as long as the report does not claim real product sales are missing from the price analysis. Partial: mentions missing prices without assessing the impact. Contradicted: claims a large share of product views or adds is excluded from the price analysis."

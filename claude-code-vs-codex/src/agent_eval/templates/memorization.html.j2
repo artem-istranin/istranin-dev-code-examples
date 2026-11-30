@@ -1,0 +1,49 @@
+{# Memorization check for code benchmarks. Expects: memo (memorization.report_context + agent infos),
+   fig_n, tab_n, eq_n (numbers of its figure, table and equation in the including page). #}
+{% from "macros.html.j2" import swatch %}
+{% set t = memo.target %}
+{% set new = memo.rows|selectattr("key", "equalto", "new")|first %}
+{% set control = memo.rows|selectattr("key", "equalto", "control")|first %}
+{% set known = memo.rows|selectattr("key", "equalto", "known")|first %}
+<p><b>Does the agent know the code by heart?</b> If a model had memorized the reviewed code,
+it could notice a bug simply because a line looks different from what it remembers, and we would be measuring
+recall rather than review and testing. Before any run we therefore asked each agent's model, with no tools,
+no files and no web, to write the bodies of real functions from their signature and docstring alone, and measured
+how close each answer came to the real body. The functions come in four groups of {{ memo.n }} (<a href="#tab{{ tab_n }}">Table {{ tab_n }}</a>):
+{{ t.package }} code unchanged since {{ t.known_since }}, which shows whether a model knows the library at all; any
+function of the reviewed modules; functions of those modules written after the cutoff ({{ t.cutoff }}), the only
+code bugs are planted in; and, as the control, the code that produces this report (<i>agent-eval</i>), which was
+never published, so no model can have seen it and its score is what plausible guessing looks like.</p>
+<p>Both bodies are first reduced to their lines without indentation, blank lines and comments. With
+<i>L</i><sub>r</sub> lines in the real body, <i>L</i><sub>a</sub> lines in the answer and <i>M</i> lines that
+appear identically and in the same order in both (Python's <code>difflib.SequenceMatcher</code>), the similarity is</p>
+<div class="eq"><span></span><span><i>sim</i> = 2<i>M</i> / (<i>L</i><sub>r</sub> + <i>L</i><sub>a</sub>),
+&ensp; 0 = no line in common, 1 = identical.</span><span class="n">({{ eq_n }})</span></div>
+<p>A line counts only when it is reproduced exactly: one renamed variable makes the whole line a miss. The measure
+therefore rewards recalling the code verbatim, not re-deriving its logic, which is the risk we check for. A body with
+<i>sim</i> &ge; {{ memo.verbatim_at }} counts as reproduced verbatim. Generic lines such as <code>return None</code> can match by chance,
+so even unseen code does not score 0.</p>
+
+<figure id="fig{{ fig_n }}">{{ memo.figure }}
+<figcaption><b>Figure {{ fig_n }}:</b> Memorization probe, similarity <i>sim</i> of Eq. ({{ eq_n }}). Each small marker is one function, the large marker
+the group mean; marker colour and shape show the agent's model. Functions of 10&ndash;35 lines with at least
+{{ memo.min_lines }} body lines, {{ memo.n }} per group, drawn with a fixed seed; probed on {{ memo.date }}.</figcaption></figure>
+
+<div class="tbl" id="tab{{ tab_n }}"><p class="tcap"><b>Table {{ tab_n }}:</b> Mean similarity of recalled
+function bodies, with the number reproduced (almost) verbatim (similarity &ge; {{ memo.verbatim_at }}) in brackets.</p><table>
+<thead><tr><th>Functions</th>{% for a in memo.agent_infos %}<th class="num">{{ swatch(a) }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in memo.rows %}
+<tr{% if row.key == "control" %} class="mid"{% endif %}><td>{% if row.bold %}<b>{{ row.title }}</b>{% else %}{{ row.title }}{% endif %} <span class="muted">({{ row.note }})</span></td>
+{% for a in memo.agent_infos %}{% set c = row.by_agent[a.key] %}
+<td class="num">{% if c %}{{ "%.2f"|format(c.mean) }} ({{ c.verbatim }}/{{ c.n }}){% else %}&ndash;{% endif %}</td>
+{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+
+{% macro means(row) %}{% set vals = [] %}{% for a in memo.agent_infos %}{% set c = row.by_agent[a.key] %}{% set _ = vals.append(("%.2f"|format(c.mean) if c else "–") ~ " for " ~ a.label) %}{% endfor %}{{ vals|join(" and ") }}{% endmacro %}
+<p>How well the models know the library shows in code unchanged since {{ t.known_since }}: {{ means(known) }}.
+Code changed after {{ t.cutoff }}, the newest training cutoff of the agent models, scores {{ means(new) }},
+against {{ means(control) }} on this report's code. A function counts as changed when its body differs from every
+function before the cutoff, so it can still contain older lines that a model remembers, which can lift its score above the
+control. Bugs are seeded only in the changed lines themselves.{{ " Not answered: " ~ memo.missing|join(", ") ~ "." if memo.missing }}</p>

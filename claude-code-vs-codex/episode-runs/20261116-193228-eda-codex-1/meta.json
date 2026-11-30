@@ -1,0 +1,17 @@
+{
+  "run_id": "20261116-193228-eda-codex-1",
+  "benchmark": "eda",
+  "agent": "codex",
+  "model": "gpt-6-astra",
+  "effort": "high",
+  "cli_version": "codex-cli 0.169.0",
+  "status": "ok",
+  "exit_code": 0,
+  "duration_min": 13.1,
+  "usage": {
+    "input_tokens": 81046,
+    "cached_input_tokens": 1122944,
+    "output_tokens": 30994,
+    "cost_usd": null
+  }
+}

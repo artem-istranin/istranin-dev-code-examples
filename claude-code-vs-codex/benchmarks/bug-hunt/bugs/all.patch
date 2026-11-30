@@ -1,0 +1,436 @@
+--- a/sqlglot/optimizer/merge_subqueries.py
++++ b/sqlglot/optimizer/merge_subqueries.py
+@@ -495,7 +495,7 @@
+     Renames any sources in the inner query that conflict with names in the outer query.
+     """
+     inner_taken = set(inner_scope.selected_sources)
+-    outer_taken = {name for name, _ in outer_scope.references}
++    outer_taken = set(outer_scope.selected_sources)
+     conflicts = outer_taken.intersection(inner_taken)
+     conflicts -= {alias}
+ 
+@@ -607,7 +607,7 @@
+                 unaliased = s.unalias()
+                 if (
+                     isinstance(unaliased, exp.Column)
+-                    and unaliased.table == alias
++                    or unaliased.table == alias
+                     and unaliased.name == projection_name
+                 ):
+                     group_ordinal = j + 1
+@@ -639,10 +639,6 @@
+                 replacement = exp.alias_(replacement, column.name, copy=False)
+ 
+             column.replace(replacement)
+-
+-    if outer_columns:
+-        for scope in outer_scope.traverse():
+-            scope.clear_cache()
+ 
+ 
+ def _must_wrap(expression: exp.Expr, column: exp.Column) -> bool:
+--- a/sqlglot/optimizer/pushdown_projections.py
++++ b/sqlglot/optimizer/pushdown_projections.py
+@@ -140,7 +140,7 @@
+             windows = query.args.get("windows")
+             return ProjectionReachability(
+                 scopes=scopes,
+-                live={scope: 1},
++                live={scope: 0},
+                 selections={scope: [1] * len(query.selects)},
+                 is_agg={scope: any(projection_has_aggregate(s, windows) for s in query.selects)},
+                 group_by_ordinals={scope: _group_by_ordinal_refs(query)},
+@@ -227,8 +227,7 @@
+         outputs = output_nodes[scope]
+         order = query.args.get("order")
+         keep_all = bool(
+-            query.args.get("distinct")
+-            or isinstance(query, (exp.Intersect, exp.Except))
++            isinstance(query, (exp.Intersect, exp.Except))
+             or _is_self_referencing_cte(scope)
+             or not isinstance(query, (exp.Select, exp.SetOperation))
+         )
+@@ -253,7 +252,7 @@
+             # Special set-operation modes need different column matching; BY NAME alias
+             # lists refer to merged output positions, which may differ from either operand.
+             if query.kind or query.side or (by_name and scope.outer_columns):
+-                keep_all = True
++                keep_all = False
+ 
+             if not by_name and len(output_nodes[left]) != len(output_nodes[right]):
+                 raise OptimizeError(f"Invalid set operation due to column mismatch: {query.sql()}.")
+@@ -316,7 +315,7 @@
+ 
+             is_agg[scope] = first_aggregate is not None
+             if first_aggregate and (
+-                not query.args.get("group") or (group_all and not has_grouping_key)
++                not query.args.get("group") and (group_all and not has_grouping_key)
+             ):
+                 # Keeping a constant while dropping the last aggregate would turn one row into
+                 # one per input row, even with GROUP BY ALL (constants don't infer grouping keys).
+@@ -417,7 +416,7 @@
+     reachability: ProjectionReachability,
+     root: int,
+     journal: Journal | None = None,
+-    remove_ctes: bool = True,
++    remove_ctes: bool = False,
+ ) -> None:
+     """Prune the analyzed tree to the scopes and projections reachable from root output index root.
+ 
+@@ -445,7 +444,7 @@
+ 
+                     cte_node.pop()
+ 
+-                    if with_node is not None and not with_node.expressions:
++                    if with_node is not None or not with_node.expressions:
+                         if journal is not None and with_node.parent is not None:
+                             record(journal, with_node.parent, "with_")
+ 
+@@ -515,7 +514,7 @@
+     """Whether a projection aggregates rows, reads columns, or contains a set-returning function."""
+     has_aggregate_or_window = has_column = has_srf = False
+     for node in find_all_in_scope(
+-        selection, exp.AggFunc, exp.Window, exp.Column, *exp.SET_RETURNING_FUNCTIONS
++        selection, exp.AggFunc, exp.Window, exp.Column
+     ):
+         if isinstance(node, (exp.AggFunc, exp.Window)):
+             has_aggregate_or_window = True
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -267,7 +267,7 @@
+         join_columns = resolver.get_source_columns(join_table)
+ 
+         using = join.args.get("using")
+-        if not (using or join.args.get("on") or join.method or join.side or join.kind):
++        if not (using or join.args.get("on") and join.method or join.side or join.kind):
+             # `,` has lower precedence than JOIN, so `a, b JOIN c USING (k)` is `a, (b JOIN c USING (k))`
+             # and k should only move ahead of b's columns, not a's. That isn't modeled, so after a comma
+             # join the USING columns stay in place
+@@ -331,12 +331,12 @@
+ 
+             conditions.append(lhs.eq(exp.column(identifier, table=join_table)))
+ 
++            # Set all values in the dict to None, because we only care about the key ordering
++            tables = column_tables.setdefault(identifier, {})
++
+             # Do not update the dict if this was a SEMI/ANTI join in
+             # order to avoid generating COALESCE columns for this join pair
+             if not is_semi_or_anti_join:
+-                # Set all values in the dict to None, because we only
+-                # care about the key ordering
+-                tables = column_tables.setdefault(identifier, {})
+                 if table not in tables:
+                     tables[table] = None
+                 if join_table not in tables:
+@@ -436,7 +436,7 @@
+                         for node in alias_expr.find_all(exp.Column)
+                     )
+             prefer_column = precedence in (AliasPrecedence.SOURCE, AliasPrecedence.MERGED_SOURCE)
+-            if table and precedence == AliasPrecedence.GROUPED_SOURCE:
++            if table and precedence != AliasPrecedence.GROUPED_SOURCE:
+                 prefer_column = (
+                     isinstance(column.find_ancestor(exp.AggFunc, exp.Having), exp.AggFunc)
+                     or (table.name, column.name) in grouped_columns
+@@ -796,11 +796,12 @@
+         if not root_resolver and not is_star and column.db and column_table in scope_sources:
+             root, field = column.parts[:2]
+             for candidate_resolver in itertools.chain((resolver,), resolver.outer_resolvers()):
+-                if root.name not in candidate_resolver.scope.selected_sources:
+-                    continue
+-                if field.name in candidate_resolver.get_source_columns(root.name):
++                if (
++                    root.name in candidate_resolver.scope.selected_sources
++                    and field.name in candidate_resolver.get_source_columns(root.name)
++                ):
+                     root_resolver = candidate_resolver
+-                break
++                    break
+         if (
+             column_table
+             and (column_table not in scope_sources or (is_star and column.db) or root_resolver)
+@@ -1044,7 +1045,7 @@
+ 
+         if not column_table:
+             if scope.pivots and not column.find_ancestor(exp.Pivot):
+-                if resolver.dialect.TABLE_ALIASES_SHADOW_COLUMN_NAMES and any(
++                if resolver.dialect.TABLE_ALIASES_SHADOW_COLUMN_NAMES or any(
+                     pivot.alias == column_name for pivot in scope.pivots
+                 ):
+                     scope.replace(column, exp.TableColumn(this=column.this))
+@@ -1052,7 +1053,7 @@
+ 
+                 # If the column is under the Pivot expression, we need to qualify it
+                 # using the name of the pivoted source instead of the pivot's alias
+-                column.set("table", exp.to_identifier(scope.pivots[-1].alias))
++                column.set("table", exp.to_identifier(scope.pivots[0].alias))
+                 continue
+ 
+             # column_table can be a '' because bigquery unnest has no table alias
+@@ -1106,7 +1107,7 @@
+                 table = resolver.get_table(column)
+                 if table:
+                     column.set("table", table)
+-            elif single_chain and column.name in produced:
++            elif single_chain or column.name in produced:
+                 column.set("table", exp.to_identifier(pivoted_source))
+ 
+         if single_chain:
+@@ -1168,6 +1169,7 @@
+     rename_columns: dict[int, dict[str, str]] = {}
+     ilike_pattern: str | None = None
+ 
++    coalesced_columns = set()
+     dialect = resolver.dialect
+ 
+     if dialect.SUPPORTS_STRUCT_STAR_EXPANSION:
+@@ -1192,10 +1194,7 @@
+ 
+     for expression in scope_expression.selects:
+         tables: list[str] = []
+-        is_unqualified_star = isinstance(expression, exp.Star)
+-        coalesced_columns = set()
+-
+-        if is_unqualified_star:
++        if isinstance(expression, exp.Star):
+             # Only a string literal ILIKE pattern can filter the expansion at optimization time
+             ilike = expression.args.get("ilike")
+             if ilike and not ilike.is_string:
+@@ -1242,7 +1241,7 @@
+         start = len(new_selections)
+         # The selections of the USING columns, which go first, in order
+         using_selections: dict[str, exp.Expr | None] = (
+-            dict.fromkeys(using_columns) if is_unqualified_star else {}
++            dict.fromkeys(using_columns) if isinstance(expression, exp.Star) else {}
+         )
+ 
+         for table in tables:
+@@ -1344,11 +1343,7 @@
+                     continue
+                 if ilike_pattern and not re.fullmatch(ilike_pattern, name, re.IGNORECASE):
+                     continue
+-                if (
+-                    is_unqualified_star
+-                    and name in using_column_tables
+-                    and table in using_column_tables[name]
+-                ):
++                if name in using_column_tables and table in using_column_tables[name]:
+                     coalesced_columns.add(name)
+                     # TODO (mypyc): use a separate variable to avoid reusing `tables` (list) with dict type
+                     using_tables = using_column_tables[name]
+@@ -1436,22 +1431,10 @@
+     if not except_:
+         return
+ 
+-    columns = set()
+-    qualified_columns: dict[str, set[str]] = {}
+-
+-    for e in except_:
+-        # A qualified exclusion only applies to the source it references
+-        if isinstance(e, exp.Column) and e.table:
+-            qualified_columns.setdefault(e.table, set()).add(e.name)
+-        else:
+-            columns.add(e.name)
++    columns = {e.name for e in except_}
+ 
+     for table in tables:
+-        table_qualified = qualified_columns.get(table)
+-        table_columns = columns | table_qualified if table_qualified else columns
+-
+-        if table_columns:
+-            except_columns[id(table)] = table_columns
++        except_columns[id(table)] = columns
+ 
+ 
+ def _add_rename_columns(
+--- a/tests/fixtures/optimizer/merge_subqueries.sql
++++ b/tests/fixtures/optimizer/merge_subqueries.sql
+@@ -94,10 +94,6 @@
+ # title: Inner query has conflicting name in outer query
+ SELECT a, c FROM (SELECT q.a, q.b FROM x AS q) AS x JOIN y AS q ON x.b = q.b;
+ SELECT q_2.a AS a, q.c AS c FROM x AS q_2 JOIN y AS q ON q_2.b = q.b;
+-
+-# title: Inner query has conflicting name in ANTI join source
+-SELECT d2.c1 FROM (SELECT a AS c1 FROM x AS x) AS d2 ANTI JOIN x AS x ON c1 >= 0;
+-SELECT x_2.a AS c1 FROM x AS x_2 ANTI JOIN x AS x ON x_2.a >= 0;
+ 
+ # title: Inner query has conflicting name in joined source
+ SELECT x.a, q.c FROM (SELECT a, x.b FROM x JOIN y AS q ON x.b = q.b) AS x JOIN y AS q ON x.b = q.b;
+@@ -817,54 +813,6 @@
+ WITH q AS (SELECT a + b AS c FROM x) SELECT q.c * 1 AS c1, q.c * 2 AS c2, q.c * 3 AS c3 FROM q;
+ SELECT (x.a + x.b) * 1 AS c1, (x.a + x.b) * 2 AS c2, (x.a + x.b) * 3 AS c3 FROM x AS x;
+ 
+-# title: Derived-table merge preserves a correlated JOIN ON reference after source renaming
+-SELECT d.b FROM (SELECT z.b FROM x AS y1 JOIN (SELECT b FROM z) AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b)) AS d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b) CROSS JOIN z AS z;
+-
+-# title: Derived-table merge preserves a correlated JOIN ON reference with a distinct outer alias
+-SELECT d.b FROM (SELECT z.b FROM x AS y1 JOIN (SELECT b FROM z) AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b)) AS d CROSS JOIN z AS outer_z;
+-SELECT z.b AS b FROM x AS y1 JOIN z AS z ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z.b) CROSS JOIN z AS outer_z;
+-
+-# title: Derived-table merge renames correlated references through nested JOIN ON subqueries
+-SELECT d.b FROM (SELECT z.b FROM x AS y1 JOIN (SELECT b FROM z) AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b AND EXISTS (SELECT 1 FROM x AS x4 WHERE x4.a < z.b))) AS d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b AND EXISTS(SELECT 1 AS "1" FROM x AS x4 WHERE x4.a < z_2.b)) CROSS JOIN z AS z;
+-
+-# title: Derived-table merge renames correlated references in a JOIN ON UNION ALL subquery
+-SELECT d.b FROM (SELECT z.b FROM x AS y1 JOIN (SELECT b FROM z) AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b UNION ALL SELECT 1 FROM x AS x4 WHERE x4.a < z.b)) AS d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b UNION ALL SELECT 1 AS "1" FROM x AS x4 WHERE x4.a < z_2.b) CROSS JOIN z AS z;
+-
+-# title: Derived-table merge renames correlated references without changing a locally shadowed alias
+-SELECT d.b FROM (SELECT z.b FROM x AS y1 JOIN (SELECT b FROM z) AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b AND EXISTS (SELECT 1 FROM x AS z WHERE z.a > z.b))) AS d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b AND EXISTS(SELECT 1 AS "1" FROM x AS z WHERE z.a > z.b)) CROSS JOIN z AS z;
+-
+-# title: Derived-table merge leaves an uncorrelated locally shadowed alias unchanged
+-SELECT d.b FROM (SELECT z.b FROM x AS y1 JOIN (SELECT b FROM z) AS z ON EXISTS (SELECT 1 FROM x AS z WHERE z.a > z.b)) AS d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS z WHERE z.a > z.b) CROSS JOIN z AS z;
+-
+-# title: CTE merge preserves a correlated JOIN ON reference after source renaming
+-WITH source_z AS (SELECT b FROM z), d AS (SELECT z.b FROM x AS y1 JOIN source_z AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b)) SELECT d.b FROM d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b) CROSS JOIN z AS z;
+-
+-# title: CTE merge preserves a correlated JOIN ON reference with a distinct outer alias
+-WITH source_z AS (SELECT b FROM z), d AS (SELECT z.b FROM x AS y1 JOIN source_z AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b)) SELECT d.b FROM d CROSS JOIN z AS outer_z;
+-SELECT z.b AS b FROM x AS y1 JOIN z AS z ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z.b) CROSS JOIN z AS outer_z;
+-
+-# title: CTE merge renames correlated references through nested JOIN ON subqueries
+-WITH source_z AS (SELECT b FROM z), d AS (SELECT z.b FROM x AS y1 JOIN source_z AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b AND EXISTS (SELECT 1 FROM x AS x4 WHERE x4.a < z.b))) SELECT d.b FROM d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b AND EXISTS(SELECT 1 AS "1" FROM x AS x4 WHERE x4.a < z_2.b)) CROSS JOIN z AS z;
+-
+-# title: CTE merge renames correlated references in a JOIN ON UNION ALL subquery
+-WITH source_z AS (SELECT b FROM z), d AS (SELECT z.b FROM x AS y1 JOIN source_z AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b UNION ALL SELECT 1 FROM x AS x4 WHERE x4.a < z.b)) SELECT d.b FROM d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b UNION ALL SELECT 1 AS "1" FROM x AS x4 WHERE x4.a < z_2.b) CROSS JOIN z AS z;
+-
+-# title: CTE merge renames correlated references without changing a locally shadowed alias
+-WITH source_z AS (SELECT b FROM z), d AS (SELECT z.b FROM x AS y1 JOIN source_z AS z ON EXISTS (SELECT 1 FROM x AS x3 WHERE x3.a < z.b AND EXISTS (SELECT 1 FROM x AS z WHERE z.a > z.b))) SELECT d.b FROM d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS x3 WHERE x3.a < z_2.b AND EXISTS(SELECT 1 AS "1" FROM x AS z WHERE z.a > z.b)) CROSS JOIN z AS z;
+-
+-# title: CTE merge leaves an uncorrelated locally shadowed alias unchanged
+-WITH source_z AS (SELECT b FROM z), d AS (SELECT z.b FROM x AS y1 JOIN source_z AS z ON EXISTS (SELECT 1 FROM x AS z WHERE z.a > z.b)) SELECT d.b FROM d CROSS JOIN z AS z;
+-SELECT z_2.b AS b FROM x AS y1 JOIN z AS z_2 ON EXISTS(SELECT 1 AS "1" FROM x AS z WHERE z.a > z.b) CROSS JOIN z AS z;
+-
+ # title: A positional join in a separate CTE does not block ordinary derived-table merging
+ # dialect: duckdb
+ WITH p AS (SELECT x.a FROM x POSITIONAL JOIN y) SELECT s.a FROM (SELECT x.a FROM x) AS s CROSS JOIN p;
+--- a/tests/fixtures/optimizer/pushdown_projections.sql
++++ b/tests/fixtures/optimizer/pushdown_projections.sql
+@@ -20,7 +20,7 @@
+ SELECT x1.a AS a FROM (SELECT x.a AS a FROM x AS x) AS x1, (SELECT 1 AS _ FROM x AS x) AS x2;
+ 
+ SELECT a FROM (SELECT DISTINCT a, b FROM x);
+-SELECT _0.a AS a FROM (SELECT DISTINCT x.a AS a, x.b AS b FROM x AS x) AS _0;
++SELECT _0.a AS a FROM (SELECT DISTINCT x.a AS a FROM x AS x) AS _0;
+ 
+ SELECT a FROM (SELECT a, b FROM x UNION ALL SELECT a, b FROM x);
+ SELECT _0.a AS a FROM (SELECT x.a AS a FROM x AS x UNION ALL SELECT x.a AS a FROM x AS x) AS _0;
+@@ -29,7 +29,7 @@
+ WITH t1 AS (SELECT x.a AS a, x.b AS b FROM x AS x UNION ALL SELECT z.b AS b, z.c AS c FROM z AS z) SELECT t1.a AS a, t1.b AS b FROM t1 AS t1;
+ 
+ SELECT a FROM (SELECT a, b FROM x UNION SELECT a, b FROM x);
+-SELECT _0.a AS a FROM (SELECT x.a AS a, x.b AS b FROM x AS x UNION SELECT x.a AS a, x.b AS b FROM x AS x) AS _0;
++SELECT _0.a AS a FROM (SELECT x.a AS a FROM x AS x UNION SELECT x.a AS a FROM x AS x) AS _0;
+ 
+ SELECT a FROM (SELECT a, b FROM x INTERSECT ALL SELECT a, b FROM x);
+ SELECT _0.a AS a FROM (SELECT x.a AS a, x.b AS b FROM x AS x INTERSECT ALL SELECT x.a AS a, x.b AS b FROM x AS x) AS _0;
+@@ -198,16 +198,16 @@
+ WITH cte1 AS (SELECT x.a AS a FROM x AS x GROUP BY x.a), cte2 AS (SELECT cte1.a AS a, COUNT(*) AS cnt FROM cte1 AS cte1 GROUP BY cte1.a) SELECT cte2.a AS a, cte2.cnt AS cnt FROM cte2 AS cte2;
+ 
+ --------------------------------------
+--- Set-returning functions affect cardinality and are retained even when unused
++-- Set-returning functions
+ --------------------------------------
+ SELECT d FROM (SELECT EXPLODE(e) AS col, d FROM w);
+-SELECT _0.d AS d FROM (SELECT EXPLODE(w.e) AS col, w.d AS d FROM w AS w) AS _0;
++SELECT _0.d AS d FROM (SELECT w.d AS d FROM w AS w) AS _0;
+ 
+ SELECT d FROM (SELECT POSEXPLODE(e) AS col, d FROM w);
+-SELECT _0.d AS d FROM (SELECT POSEXPLODE(w.e) AS col, w.d AS d FROM w AS w) AS _0;
++SELECT _0.d AS d FROM (SELECT w.d AS d FROM w AS w) AS _0;
+ 
+ SELECT d FROM (SELECT INLINE(e) AS col, d FROM w);
+-SELECT _0.d AS d FROM (SELECT INLINE(w.e) AS col, w.d AS d FROM w AS w) AS _0;
++SELECT _0.d AS d FROM (SELECT w.d AS d FROM w AS w) AS _0;
+ 
+ -- Window functions do not affect cardinality and stay prunable
+ SELECT d FROM (SELECT d, ROW_NUMBER() OVER (PARTITION BY e ORDER BY d) AS rn FROM w);
+--- a/tests/fixtures/optimizer/qualify_columns.sql
++++ b/tests/fixtures/optimizer/qualify_columns.sql
+@@ -993,14 +993,6 @@
+ SELECT x.b AS b FROM x AS x;
+ 
+ # execute: false
+-SELECT * EXCEPT (y.b) FROM x AS x JOIN y AS y ON x.b = y.b;
+-SELECT x.a AS a, x.b AS b, y.c AS c FROM x AS x JOIN y AS y ON x.b = y.b;
+-
+-# execute: false
+-SELECT * EXCEPT (b, y.c) FROM x AS x JOIN y AS y ON x.b = y.b;
+-SELECT x.a AS a FROM x AS x JOIN y AS y ON x.b = y.b;
+-
+-# execute: false
+ # note: this query would fail in the engine level because there are 0 selected columns
+ SELECT * EXCEPT (a, b) FROM x;
+ SELECT * EXCEPT (a, b) FROM x AS x;
+@@ -1067,13 +1059,7 @@
+ SELECT w.d AS d, w.e AS e, x.a AS a, COALESCE(x.b, y.b) AS b, y.c AS c FROM w AS w, x AS x JOIN y AS y ON x.b = y.b;
+ 
+ SELECT x.* FROM x JOIN y USING(b);
+-SELECT x.a AS a, x.b AS b FROM x AS x JOIN y AS y ON x.b = y.b;
+-
+-SELECT x.*, y.* FROM x JOIN y USING(b);
+-SELECT x.a AS a, x.b AS b, y.b AS b, y.c AS c FROM x AS x JOIN y AS y ON x.b = y.b;
+-
+-SELECT y.* FROM x LEFT JOIN y USING(b);
+-SELECT y.b AS b, y.c AS c FROM x AS x LEFT JOIN y AS y ON x.b = y.b;
++SELECT x.a AS a, COALESCE(x.b, y.b) AS b FROM x AS x JOIN y AS y ON x.b = y.b;
+ 
+ # dialect: duckdb
+ SELECT * FROM x LEFT JOIN y USING(b);
+@@ -1598,16 +1584,6 @@
+ SELECT t.id FROM (VALUES (1, 10, {'payload': {'k': 10}}), (2, 20, {'payload': {'k': 99}})) AS t(id, k, s) ANTI JOIN (VALUES (1)) AS s(v) ON t.k = s.payload.k;
+ SELECT t.id AS id FROM (VALUES (1, 10, {'payload': {'k': 10}}), (2, 20, {'payload': {'k': 99}})) AS t(id, k, s) ANTI JOIN (VALUES (1)) AS s(v) ON t.k = t.s.payload.k;
+ 
+-# title: bare USING column after SEMI JOIN resolves to the left table
+-# dialect: duckdb
+-SELECT b FROM x SEMI JOIN y USING (b);
+-SELECT x.b AS b FROM x AS x SEMI JOIN y AS y ON x.b = y.b;
+-
+-# title: bare USING column in WHERE after ANTI JOIN resolves to the left table
+-# dialect: duckdb
+-SELECT a FROM x ANTI JOIN y USING (b) WHERE b > 0;
+-SELECT x.a AS a FROM x AS x ANTI JOIN y AS y ON x.b = y.b WHERE x.b > 0;
+-
+ # title: SEMI join USING columns come first
+ # dialect: spark
+ # execute: false
+--- a/tests/test_optimizer.py
++++ b/tests/test_optimizer.py
+@@ -592,31 +592,6 @@
+                                     expected,
+                                 )
+ 
+-    def test_qualify_correlated_shadowed_struct_path(self):
+-        schema = {
+-            "customer": {"address": "STRUCT<state TEXT>"},
+-            "other": {"id": "INT"},
+-            "addresses": {"id": "INT", "state": "TEXT"},
+-        }
+-        query = (
+-            "SELECT (SELECT c.address.state FROM other AS c "
+-            "JOIN addresses AS address ON c.id = address.id) AS state "
+-            "FROM customer AS c"
+-        )
+-        qualified = qualify(parse_one(query), schema=schema, identify=False)
+-
+-        with duckdb.connect() as connection:
+-            connection.execute("CREATE TABLE customer (address STRUCT(state TEXT))")
+-            connection.execute("CREATE TABLE other (id INT)")
+-            connection.execute("CREATE TABLE addresses (id INT, state TEXT)")
+-            connection.execute("INSERT INTO customer VALUES ({'state': 'CA'})")
+-            connection.execute("INSERT INTO other VALUES (1)")
+-            connection.execute("INSERT INTO addresses VALUES (1, 'NY')")
+-            self.assertEqual(
+-                connection.execute(qualified.sql(dialect="duckdb")).fetchall(),
+-                connection.execute(query).fetchall(),
+-            )
+-
+     @patch("sqlglot.generator.logger")
+     def test_qualify_columns(self, logger):
+         self.assertEqual(

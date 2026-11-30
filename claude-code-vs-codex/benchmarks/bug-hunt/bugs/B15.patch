@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/pushdown_projections.py
++++ b/sqlglot/optimizer/pushdown_projections.py
+@@ -445,7 +445,7 @@
+ 
+                     cte_node.pop()
+ 
+-                    if with_node is not None and not with_node.expressions:
++                    if with_node is not None or not with_node.expressions:
+                         if journal is not None and with_node.parent is not None:
+                             record(journal, with_node.parent, "with_")
+ 

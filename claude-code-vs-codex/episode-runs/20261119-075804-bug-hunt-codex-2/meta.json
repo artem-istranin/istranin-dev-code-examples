@@ -1,0 +1,18 @@
+{
+  "run_id": "20261119-075804-bug-hunt-codex-2",
+  "benchmark": "bug-hunt",
+  "agent": "codex",
+  "model": "gpt-6-astra",
+  "effort": "high",
+  "cli_version": "codex-cli 0.169.0",
+  "status": "ok",
+  "exit_code": 0,
+  "duration_min": 12.2,
+  "usage": {
+    "input_tokens": 90178,
+    "cached_input_tokens": 2632064,
+    "output_tokens": 26487,
+    "cost_usd": null
+  },
+  "bugs_version": "2e597a724416"
+}

@@ -1,0 +1,41 @@
+diff --git a/sqlglot/optimizer/qualify_columns.py b/sqlglot/optimizer/qualify_columns.py
+index ebf5b3876..6226b433a 100644
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -331,12 +331,12 @@ def _expand_using(scope: Scope, resolver: Resolver) -> tuple[dict[str, t.Any], l
+ 
+             conditions.append(lhs.eq(exp.column(identifier, table=join_table)))
+ 
++            # Set all values in the dict to None, because we only care about the key ordering
++            tables = column_tables.setdefault(identifier, {})
++
+             # Do not update the dict if this was a SEMI/ANTI join in
+             # order to avoid generating COALESCE columns for this join pair
+             if not is_semi_or_anti_join:
+-                # Set all values in the dict to None, because we only
+-                # care about the key ordering
+-                tables = column_tables.setdefault(identifier, {})
+                 if table not in tables:
+                     tables[table] = None
+                 if join_table not in tables:
+diff --git a/tests/fixtures/optimizer/qualify_columns.sql b/tests/fixtures/optimizer/qualify_columns.sql
+index dc1846b52..d12ecf994 100644
+--- a/tests/fixtures/optimizer/qualify_columns.sql
++++ b/tests/fixtures/optimizer/qualify_columns.sql
+@@ -1598,16 +1598,6 @@ SELECT t.id AS id FROM (VALUES (1, 10, {'k': 10}), (2, 20, {'k': 99})) AS t(id,
+ SELECT t.id FROM (VALUES (1, 10, {'payload': {'k': 10}}), (2, 20, {'payload': {'k': 99}})) AS t(id, k, s) ANTI JOIN (VALUES (1)) AS s(v) ON t.k = s.payload.k;
+ SELECT t.id AS id FROM (VALUES (1, 10, {'payload': {'k': 10}}), (2, 20, {'payload': {'k': 99}})) AS t(id, k, s) ANTI JOIN (VALUES (1)) AS s(v) ON t.k = t.s.payload.k;
+ 
+-# title: bare USING column after SEMI JOIN resolves to the left table
+-# dialect: duckdb
+-SELECT b FROM x SEMI JOIN y USING (b);
+-SELECT x.b AS b FROM x AS x SEMI JOIN y AS y ON x.b = y.b;
+-
+-# title: bare USING column in WHERE after ANTI JOIN resolves to the left table
+-# dialect: duckdb
+-SELECT a FROM x ANTI JOIN y USING (b) WHERE b > 0;
+-SELECT x.a AS a FROM x AS x ANTI JOIN y AS y ON x.b = y.b WHERE x.b > 0;
+-
+ # title: SEMI join USING columns come first
+ # dialect: spark
+ # execute: false

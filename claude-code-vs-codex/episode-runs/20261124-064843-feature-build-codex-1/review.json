@@ -1,0 +1,71 @@
+{
+  "claude": {
+    "model": "opus",
+    "criteria": [
+      {
+        "id": "spec",
+        "score": 4,
+        "reason": "Covers FR-01\u2013FR-23 and IF-02\u2013IF-09: useTodoMessageAction toggles Add/Remove, StatusIndicators shows a marker only the owner sees, NavBarItemTodos shows the open count, TodosPageView has In progress/Completed sections with Sort/Filter, and hydrateTodos returns available/deleted/noAccess with redaction. Real-time updates go over notify-user todos-changed. Problems: useTodos also polls every 30 s (refetchInterval), NavBarItemTodos calls sidebar.toggle() on every click, and the 403 path uses ClientSafeError('error-forbidden') while the 400/404 paths use TodoError, so the 403 depends on the framework's error mapping."
+      },
+      {
+        "id": "fit",
+        "score": 3,
+        "reason": "Follows the rules for models (named methods on Todos/ITodosModel), the validated API.v1.get/post pattern with response schemas, server hooks, i18n keys with _one/_other plurals, a changeset, and a TodosPage/TodosPageView split. But TodoRow puts fontScale/color styling props on Fuselage Text, and TodoListLayout.css is a hand-written stylesheet, against layout.md. TodosRaw.updateByIdAndUserId holds business rules (only own to-dos can be renamed, $ifNull keeps the first completion date). The useGoToRoom `search` option and the new roomDeleted callback in deleteRoom are enabling changes mixed into the feature instead of separate commits."
+      },
+      {
+        "id": "reuse",
+        "score": 4,
+        "reason": "Reuses the MessageAction toolbar, MessageStatusIndicatorItem, the notify-user stream, Authorization.canReadRoom, roomCoordinator.getRoomName, GenericModal/Page/useFormSubmitWithDirtyCheck, getPaginationItems/paginationQueryProperties, chat.getMessages with e2e decryption, and one comparator in lib/todos.ts shared by client and server. However, useMessageTodo pages through todos.list per room instead of a dedicated lookup, TodoMessageButton re-implements a button with custom CSS, and the PR never relates to-dos to starred messages (the action and marker only sit next to star) or explains why they need their own collection."
+      },
+      {
+        "id": "design",
+        "score": 3,
+        "reason": "Clear layers: Todos model, server/lib/messaging/todos service, API routes, client hooks, view-model and view; hydrateTodos is readable. But there is a lot of incidental complexity: fetchTodos asks for count:0 first and then fans out over pages, useTodoPageActions keeps a modal ref and checks the element type before closing, useTodoUpdates listens to permissions, roles and reconnects while useTodos also polls, the messageDate sort loads every to-do into memory, TodoRow builds its title through several let reassignments, and useTodoMessagePreviews adds a second fetch path."
+      },
+      {
+        "id": "tests",
+        "score": 4,
+        "reason": "tests/end-to-end/api/todos.ts thoroughly covers auth, the CRUD lifecycle, paging with filters and messageDate sort, edited/deleted/noAccess messages, a concurrent duplicate add, isolation from other users and admins, room deletion, and the 400/403/404 cases. todos.spec.ts covers the menu toggle, the private marker, the count, cross-window updates within 2 s, title validation, edit, sort/filter, jumping to a thread or DM, and redaction; a streamer spec checks owner-only reads. Missing unit tests for compareTodosByMessageDate and the model's update rules, and the long multi-scenario E2E tests are hard to diagnose when they fail."
+      }
+    ],
+    "summary": "The PR implements the full to-dos feature with a clean server side (named model methods, validated REST endpoints, owner-only stream notifications) and thorough API and E2E tests. The client needs simpler fetching and polling and has to follow the layout rules, and the enabling changes (useGoToRoom search, the roomDeleted callback) and the rules inside the model's update method should be split out or moved."
+  },
+  "codex": {
+    "model": "gpt-6-astra",
+    "criteria": [
+      {
+        "id": "spec",
+        "score": 4,
+        "reason": "Covers private CRUD, message actions, counts, sorting, filtering, redaction and owner-scoped live updates without adding excluded features. However, createTodo stores the message\u2019s rid and hydrateTodos treats it as authoritative, conflicting with DM-04\u2019s explicit prohibition on copying the message\u2019s room into the to-do."
+      },
+      {
+        "id": "fit",
+        "score": 4,
+        "reason": "Uses validated REST routes, named model operations, translation keys, ui-contexts and named layout containers. ITodosModel/TodosRaw omit session options on writes and projection generics/options on findOneByIdAndUserId, contrary to docs/database-access.md."
+      },
+      {
+        "id": "reuse",
+        "score": 5,
+        "reason": "Reuses MessageActionConfig, StatusIndicators, Notifications.notifyUser, Authorization.canReadRoom, useGoToRoom and existing modal/form components. The marker explicitly sits alongside starred messages, while separate Todos storage accommodates completion and standalone titles without changing starred-message semantics."
+      },
+      {
+        "id": "design",
+        "score": 4,
+        "reason": "Clear separation between TodosRaw, the todos service, REST schemas, query hooks and presentational components. However, listTodos hydrates every matching item before message-date pagination, and fetchTodos adds a complicated multipage loading strategy; these deserve simplification and explicit scalability consideration."
+      },
+      {
+        "id": "tests",
+        "score": 4,
+        "reason": "API and Playwright tests meaningfully cover ownership, administrator isolation, concurrent duplicates, validation, redaction, navigation and cross-window updates; streamer tests check notification privacy. Missing coverage includes the specified 500-item/one-second scenario and fetchTodos behavior when server pagination caps require multiple requests."
+      }
+    ],
+    "summary": "This is a cohesive implementation with substantial behavioral coverage and strong reuse of Rocket.Chat infrastructure. Resolve the DM-04 storage discrepancy and model-interface convention gaps before merging; runtime compatibility and timing guarantees remain unverified by this review."
+  },
+  "mean": {
+    "spec": 4.0,
+    "fit": 3.5,
+    "reuse": 4.5,
+    "design": 3.5,
+    "tests": 4.0
+  }
+}

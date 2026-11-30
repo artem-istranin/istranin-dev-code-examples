@@ -1,0 +1,189 @@
+{#- The paper of a feature benchmark (benchmark.toml has an [app]): data/runs/<benchmark>.html.
+    All numbers come from report.feature_paper_context(). -#}
+{% extends "base.html.j2" %}
+{% from "macros.html.j2" import swatch, ref, vendor, prompt %}
+{% set n_reqs = reqs|length %}
+{% set plural = "s" if max_n != 1 else "" %}
+
+{% block title %}{{ bench.title }}: {{ names }}{% endblock %}
+
+{% block body %}
+<header><h1>{{ names }} on Everyday Developer Work</h1>
+<div class="subtitle">{{ bench.title }}</div>
+<div class="authors">agent-eval</div><div class="affil">benchmark <i>{{ bench.name }}</i> · {{ date }}</div></header>
+
+<section class="abstract"><h2>Abstract</h2><p>We compare {{ names }} on building a new feature in a large, real
+application from a written specification. Each agent adds personal to-dos to Rocket.Chat <a href="#ref1">[1]</a>, an
+open-source team chat of about 800,000 lines of TypeScript: users turn chat messages into a private to-do list.
+The specification states {{ n_reqs }} numbered requirements. Each agent works alone in an identical, isolated
+container that can reach only its own model's API. We then build each agent's version of the application and check
+every requirement with an automated test the agents never saw, and two AI judges, one from each vendor, review the
+code without knowing which agent wrote it.
+{% for a in agents %}
+{% if a.n %}
+{{ a.label }} ({{ a.model }}, {{ a.effort }} effort; <i>n</i>&nbsp;=&nbsp;{{ a.n }} run{{ "s" if a.n != 1 }}) met
+<b>{{ a.met_mean|num(0) }}%</b> of the requirements on average{% if a.review_mean %}, with a code review score of
+<b>{{ a.review_mean|num(1) }}</b> out of 5{% endif %}, in {{ a.minutes|num(0) }} min per run.
+{% else %}
+{{ a.label }} has no scored runs yet.
+{% endif %}
+{% endfor %}
+With at most {{ max_n }} run{{ plural }} per agent, these results are descriptive, not statistically conclusive.</p></section>
+
+{# ------------------------------------------------------------------ 1 Setup #}
+<h2>1&ensp;Setup</h2>
+<p><b>The feature.</b> In a busy chat, a message that needs an answer is soon pushed out of view by newer ones, and is easily forgotten. The feature lets every user add a
+message to a private to-do list from the message's menu, add to-dos of their own, and work through the list on a
+To-dos page: complete, reopen, remove, sort and filter. The list updates live, stays private, and keeps a to-do
+when its message is edited, deleted or no longer readable. The full specification is in Appendix B.</p>
+
+<p><b>The specification.</b> It is written the way requirements are written in regulated industries. Its outline
+follows the ISO/IEC/IEEE 29148 standard for requirements documents <a href="#ref2">[2]</a>. Every requirement is one
+sentence in EARS, a fixed pattern such as "When &lt;event&gt;, the system shall &lt;response&gt;" <a href="#ref3">[3]</a>,
+and every requirement has an acceptance scenario in Gherkin's Given / When / Then form <a href="#ref4">[4]</a>. The
+{{ n_reqs }} requirements are {{ groups["Functional"] }} functional ones (what users can do),
+{{ groups["Interfaces"] }} for the interfaces (the labels in the interface and a REST API for other programs),
+{{ groups["Non-functional"] }} non-functional ones (privacy, speed, nothing else breaks) and
+{{ groups["Domain model"] }} about the data (one owner per to-do, one to-do per message).</p>
+
+<p><b>One fixed version.</b> Every agent gets the same code: Rocket.Chat version <code>{{ app.commit[:10] }}</code>,
+already installed and built, without its version history. The repository's own guide for coding agents is given to
+both agents under both file names they read (<i>CLAUDE.md</i> and <i>AGENTS.md</i>). Rocket.Chat has no to-do
+feature, so there is no existing solution in the code or its history.</p>
+
+<p><b>Isolation.</b> Each agent runs alone, with every permission, inside a Docker container: an isolated environment
+that holds only the application. The container cannot reach the internet. A gateway lets through the agent's own
+model API and nothing else. Each agent has {{ bench.time_limit_min }} minutes; when it stops, everything it changed
+is saved as one patch file. The setup all benchmarks share is described in the <a href="index.html">introduction</a>.</p>
+
+<p><b>Scoring, part 1: does it work?</b> For every run we start a fresh container from the same image, apply the
+agent's changes, build and start the application, and run:</p>
+<ul class="lim">
+<li><b>Hidden acceptance tests</b>: one automated test per requirement, written from the specification before any
+agent ran. They use the application as a person or another program would: through the REST API and in a real
+browser, finding things only by the labels the specification fixes. A requirement is met when its test passes.</li>
+<li><b>The project's own tests</b> for chats and rooms ({% for f in existing_tests %}<i>{{ f.rsplit("/", 1)[-1] }}</i>{{ ", " if not loop.last }}{% endfor %}),
+which must still pass (requirement NF-04).</li>
+</ul>
+<p>No AI model is involved in this part.</p>
+
+<p><b>Scoring, part 2: is it good code?</b> Two judges, {{ vendor("claude") }}'s {{ judges["claude"] }} and
+{{ vendor("codex") }}'s {{ judges["codex"] }} ({{ judge_effort }} effort), each review the agent's changes like a
+maintainer reviews a pull request. They see the specification, the repository's rules for contributors and the
+changes, with every name of an agent or vendor replaced, so they do not know whose work it is. Each judge scores five
+criteria from 1 (poor) to 5 (excellent); we report the mean of both judges ({{ ref("tab", 1) }}). The judges' prompt
+is in Appendix C.</p>
+
+<div class="tbl" id="tab1"><p class="tcap"><b>Table 1:</b> Code review criteria.</p><table>
+<thead><tr><th>Criterion</th><th>What the judges check</th></tr></thead><tbody>
+{% for key, text in criteria.items() %}
+{% set what = text.split(": ", 1)[1] %}
+<tr><td><b>{{ key|capitalize }}</b></td><td>{{ what[:1]|upper }}{{ what[1:] }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+
+{# ------------------------------------------------------------------ 2 Results #}
+<h2>2&ensp;Results</h2>
+{% if runs %}
+<p>{{ ref("fig", 1) }} shows the share of requirements each agent's build meets and the code review per criterion;
+{{ ref("tab", 2) }} lists every run and {{ ref("tab", 3) }} the code review.
+{% if req_rows %}{{ ref("tab", 4) }} shows the requirements that at least one run misses; the other {{ n_reqs_all_met }}
+are met by every run.{% else %}Every run meets every requirement.{% endif %}
+{% for u in unfinished %}
+{{ "Not counted: " if loop.first }}a {{ u.agent }} run that stopped after {{ u.minutes|num(1) }} min ({{ u.reason }}){{ ";" if not loop.last else "." }}
+{% endfor %}
+</p>
+
+<figure id="fig1">{{ figures.met }}
+<figcaption><b>Figure 1:</b> (<b>a</b>) Share of the {{ n_reqs }} requirements whose hidden test passes on the
+agent's build. (<b>b</b>) Code review: each criterion of {{ ref("tab", 1) }}, scored from 1 to 5, as the mean of both
+judges. Bars show the mean, markers single runs, whiskers the range.</figcaption></figure>
+
+<div class="tbl" id="tab2"><p class="tcap"><b>Table 2:</b> Runs. <i>Met</i>: requirements whose test passes.
+<i>Files</i>, <i>+/−</i>: files changed and lines added and removed. <i>Test files</i>: files of tests the agent wrote.</p><table>
+<thead><tr><th>Run</th><th class="num">Min</th><th class="num">Output tokens (k)</th><th class="num">Met</th>
+<th class="num">Files</th><th class="num">+/−</th><th class="num">Test files</th></tr></thead>
+<tbody>
+{% for r in runs %}
+<tr><td style="white-space:nowrap">{{ swatch(r.agent, label=False) }} {{ r.label }}{{ " (time limit)" if r.status == "timeout" }}</td>
+<td class="num">{{ r.minutes|num(0) }}</td><td class="num">{{ r.tokens.output|num(0) }}</td>
+<td class="num">{{ r.passed }}/{{ r.total }}</td><td class="num">{{ r.stats.files }}</td>
+<td class="num">+{{ r.stats.added|num(0) }} / −{{ r.stats.removed|num(0) }}</td><td class="num">{{ r.stats.test_files }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+
+<div class="tbl" id="tab3"><p class="tcap"><b>Table 3:</b> Code review: mean score of both judges per criterion, from
+1 (poor) to 5 (excellent).</p><table>
+<thead><tr><th>Run</th>{% for key in criteria %}<th class="num">{{ key|capitalize }}</th>{% endfor %}<th class="num">Mean</th></tr></thead>
+<tbody>
+{% for r in runs %}
+{% set vals = r.review.values()|list %}
+<tr><td style="white-space:nowrap">{{ swatch(r.agent, label=False) }} {{ r.label }}</td>
+{% for key in criteria %}<td class="num">{{ r.review.get(key)|num(1) }}</td>{% endfor %}
+<td class="num"><b>{{ ((vals|sum) / (vals|length))|num(1) if vals else "–" }}</b></td></tr>
+{% endfor %}
+</tbody></table></div>
+
+{% for r in runs if r.reviews %}
+<p><b>{{ r.label }}, in the judges' words.</b>
+{% for v, rev in r.reviews.items() if rev.get('summary') %}{{ vendor(v) }} judge: “{{ rev.summary }}” {% endfor %}</p>
+{% endfor %}
+
+{% if req_rows %}
+<div class="tbl" id="tab4"><p class="tcap"><b>Table 4:</b> Requirements that at least one run misses, by the name of
+their scenario in the specification (Appendix B): ● met, · missed; one column per run, coloured by agent. Why each
+run missed a requirement is listed below the table.</p>
+<table class="wide"><thead>
+<tr class="group"><th rowspan="2">Id</th><th rowspan="2">Scenario</th>
+{% for a in agents if a.n %}<th colspan="{{ a.n }}" class="num" title="{{ a.label }}">{{ swatch(a, label=a.n > 2) }}</th>{% endfor %}</tr>
+<tr>{% for a in agents if a.n %}{% for r in a.runs %}<th class="run num">{{ loop.index }}</th>{% endfor %}{% endfor %}</tr>
+</thead><tbody>
+{% for q in req_rows %}
+<tr><td>{{ q.id }}</td><td title="{{ q.text }}">{{ q.name }}</td>
+{% for a in agents if a.n %}{% for res in q.by_agent[a.key] %}<td class="num">{{ "●" if res.get("passed") else "·" }}</td>{% endfor %}{% endfor %}</tr>
+{% endfor %}
+</tbody></table>
+<ul class="lim">{% for m in missed_notes %}<li>{{ swatch(m.agent) }} run {{ m.run }}, {{ m.id }} {{ m.name }}: {{ m.note }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% else %}
+<p>No runs have been scored yet.</p>
+{% endif %}
+
+{# ------------------------------------------------------------------ 3 Limitations #}
+<h2>3&ensp;Limitations</h2><ul class="lim">
+<li><b>Few runs.</b> With at most {{ max_n }} run{{ plural }} per agent, differences can be noise.</li>
+<li><b>Tests see only what the specification fixes.</b> The hidden tests find the interface by its labels; a build
+that works but places a control differently than the tests look for it can fail a requirement it meets. Every
+failure was read by hand, and some were faults of the tests or of the scoring environment, not of the builds: the tests
+assumed sections on an empty page, could not click a styled checkbox, took a message link for a whole row and expected
+certain words in an error message, and the development server reused a copy of shared code built before the change, so
+values the change added there were missing on the page. The tests and the environment were corrected, and every run was
+scored again with the same final version; the agents never saw the tests.</li>
+<li><b>Different Codex model.</b> Codex used {{ agents|selectattr("key", "equalto", "codex")|map(attribute="model")|first }}
+here, a lighter model than in the other benchmarks of this series, because the flagship model reached the account's
+usage limit during this task.</li>
+<li><b>Timing on a development server.</b> The speed requirements (NF-02, NF-03) are measured on the development
+build every agent works with, which is slower than a production build.</li>
+<li><b>AI judges.</b> The code review is the opinion of two models. They do not know whose code they read, and one
+judge comes from each vendor, but a model may still prefer code that looks like its own.</li>
+<li><b>One feature, one application.</b> This is one kind of everyday work; it is not a verdict on the agents overall.</li>
+</ul>
+
+<h2>References</h2><div class="refs"><p id="ref1">[1] {{ bench.citation|urlize }}</p>
+<p id="ref2">[2] ISO/IEC/IEEE 29148:2018. Systems and software engineering — Life cycle processes — Requirements engineering.</p>
+<p id="ref3">[3] A. Mavin, P. Wilkinson, A. Harwood, M. Novak. Easy Approach to Requirements Syntax (EARS). IEEE International Requirements Engineering Conference, 2009.</p>
+<p id="ref4">[4] Cucumber. Gherkin reference. https://cucumber.io/docs/gherkin/reference/</p>
+<p>[5] agent-eval: benchmark definition in <i>benchmarks/{{ bench.name }}/</i> (task, specification, hidden tests).</p></div>
+
+<h2>A&ensp;Task prompt</h2><p>The prompt below was given verbatim to every agent, together with the specification.</p>
+{{ prompt(bench.prompt) }}
+
+<h2>B&ensp;Specification</h2><p>Given to every agent as <i>SPEC.md</i>.</p>
+{{ prompt(bench.spec) }}
+
+<h2>C&ensp;Code review prompt</h2><p>Given to both judges for each run, together with a fixed answer format: a score
+and a reason for each criterion, and a summary. Its three long inputs are shown as placeholders: the specification
+(Appendix B), the repository's rules for contributors, and the agent's changes, in which every name of an agent or
+vendor is replaced by “[agent]”.</p>
+{{ prompt(review_prompt) }}
+{% endblock %}

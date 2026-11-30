@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -267,7 +267,7 @@
+         join_columns = resolver.get_source_columns(join_table)
+ 
+         using = join.args.get("using")
+-        if not (using or join.args.get("on") or join.method or join.side or join.kind):
++        if not (using or join.args.get("on") and join.method or join.side or join.kind):
+             # `,` has lower precedence than JOIN, so `a, b JOIN c USING (k)` is `a, (b JOIN c USING (k))`
+             # and k should only move ahead of b's columns, not a's. That isn't modeled, so after a comma
+             # join the USING columns stay in place

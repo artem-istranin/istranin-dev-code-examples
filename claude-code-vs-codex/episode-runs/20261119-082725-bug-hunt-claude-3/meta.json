@@ -1,0 +1,18 @@
+{
+  "run_id": "20261119-082725-bug-hunt-claude-3",
+  "benchmark": "bug-hunt",
+  "agent": "claude",
+  "model": "opus",
+  "effort": "high",
+  "cli_version": "2.1.325 (Claude Code)",
+  "status": "ok",
+  "exit_code": 0,
+  "duration_min": 6.4,
+  "usage": {
+    "input_tokens": 108089,
+    "cached_input_tokens": 2285194,
+    "output_tokens": 40892,
+    "cost_usd": 2.1394
+  },
+  "bugs_version": "2e597a724416"
+}

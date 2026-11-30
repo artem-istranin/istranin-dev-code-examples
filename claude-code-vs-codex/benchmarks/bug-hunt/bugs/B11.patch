@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/qualify_columns.py
++++ b/sqlglot/optimizer/qualify_columns.py
+@@ -1106,7 +1106,7 @@
+                 table = resolver.get_table(column)
+                 if table:
+                     column.set("table", table)
+-            elif single_chain and column.name in produced:
++            elif single_chain or column.name in produced:
+                 column.set("table", exp.to_identifier(pivoted_source))
+ 
+         if single_chain:

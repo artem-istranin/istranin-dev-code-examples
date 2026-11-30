@@ -1,0 +1,11 @@
+--- a/sqlglot/optimizer/pushdown_projections.py
++++ b/sqlglot/optimizer/pushdown_projections.py
+@@ -316,7 +316,7 @@
+ 
+             is_agg[scope] = first_aggregate is not None
+             if first_aggregate and (
+-                not query.args.get("group") or (group_all and not has_grouping_key)
++                not query.args.get("group") and (group_all and not has_grouping_key)
+             ):
+                 # Keeping a constant while dropping the last aggregate would turn one row into
+                 # one per input row, even with GROUP BY ALL (constants don't infer grouping keys).

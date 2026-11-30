@@ -1,0 +1,2624 @@
+diff --git a/.changeset/personal-todos.md b/.changeset/personal-todos.md
+new file mode 100644
+index 0000000..5fe1819
+--- /dev/null
++++ b/.changeset/personal-todos.md
+@@ -0,0 +1,12 @@
++---
++'@rocket.chat/meteor': minor
++'@rocket.chat/core-typings': minor
++'@rocket.chat/ddp-client': minor
++'@rocket.chat/i18n': minor
++'@rocket.chat/model-typings': minor
++'@rocket.chat/models': minor
++'@rocket.chat/rest-typings': minor
++
++---
++
++Adds private personal to-dos to the web client and REST API. Save messages for follow-up or create your own to-dos, then organize and complete them from the To-dos page.
+diff --git a/apps/meteor/client/components/message/StatusIndicators.tsx b/apps/meteor/client/components/message/StatusIndicators.tsx
+index ee682e9..4c49cbf 100644
+--- a/apps/meteor/client/components/message/StatusIndicators.tsx
++++ b/apps/meteor/client/components/message/StatusIndicators.tsx
+@@ -5,6 +5,7 @@ import { useUserId } from '@rocket.chat/ui-contexts';
+ import { useTranslation } from 'react-i18next';
+ 
+ import { useMessageDateFormatter, useShowStarred, useShowTranslated, useShowFollowing } from './list/MessageListContext';
++import { useMessageTodo } from '../../hooks/todos/useTodos';
+ 
+ export type StatusIndicatorsProps = {
+ 	message: IMessage & Partial<ITranslatedMessage>;
+@@ -15,6 +16,7 @@ const StatusIndicators = ({ message }: StatusIndicatorsProps) => {
+ 	const translated = useShowTranslated(message);
+ 	const starred = useShowStarred({ message });
+ 	const following = useShowFollowing({ message });
++	const { data: todoId } = useMessageTodo(message);
+ 
+ 	const isEncryptedMessage = isE2EEMessage(message) || isE2EEPinnedMessage(message);
+ 
+@@ -48,6 +50,7 @@ const StatusIndicators = ({ message }: StatusIndicatorsProps) => {
+ 			{isEncryptedMessage && <MessageStatusIndicatorItem name='key' />}
+ 
+ 			{starred && <MessageStatusIndicatorItem name='star-filled' title={t('Message_has_been_starred')} />}
++			{todoId && <MessageStatusIndicatorItem name='list-bullets' title={t('Todo_message_marker')} />}
+ 		</MessageStatusIndicator>
+ 	);
+ };
+diff --git a/apps/meteor/client/components/message/toolbar/MessageToolbarActionMenu.tsx b/apps/meteor/client/components/message/toolbar/MessageToolbarActionMenu.tsx
+index e8903ce..107d166 100644
+--- a/apps/meteor/client/components/message/toolbar/MessageToolbarActionMenu.tsx
++++ b/apps/meteor/client/components/message/toolbar/MessageToolbarActionMenu.tsx
+@@ -19,6 +19,7 @@ import { useReplyInDMAction } from './useReplyInDMAction';
+ import { useReportMessageAction } from './useReportMessageAction';
+ import { useShowMessageReactionsAction } from './useShowMessageReactionsAction';
+ import { useStarMessageAction } from './useStarMessageAction';
++import { useTodoMessageAction } from './useTodoMessageAction';
+ import { useTranslateAction } from './useTranslateAction';
+ import { useUnFollowMessageAction } from './useUnFollowMessageAction';
+ import { useUnpinMessageAction } from './useUnpinMessageAction';
+@@ -48,6 +49,7 @@ const MessageToolbarActionMenu = ({ message, context, room, subscription, onChan
+ 		usePinMessageAction(message, { room, subscription }),
+ 		useStarMessageAction(message, { room }),
+ 		useUnstarMessageAction(message, { room }),
++		useTodoMessageAction(message),
+ 		usePermalinkAction(message, { id: 'permalink-star', context: ['starred'], order: 10 }, { room }),
+ 		usePermalinkAction(message, { id: 'permalink-pinned', context: ['pinned'], order: 5 }, { room }),
+ 		usePermalinkAction(
+diff --git a/apps/meteor/client/components/message/toolbar/useTodoMessageAction.ts b/apps/meteor/client/components/message/toolbar/useTodoMessageAction.ts
+new file mode 100644
+index 0000000..6ff84fe
+--- /dev/null
++++ b/apps/meteor/client/components/message/toolbar/useTodoMessageAction.ts
+@@ -0,0 +1,30 @@
++import type { IMessage } from '@rocket.chat/core-typings';
++
++import { useTodoMutations } from '../../../hooks/todos/useTodoMutations';
++import { useMessageTodo } from '../../../hooks/todos/useTodos';
++import type { MessageActionConfig } from '../../../lib/MessageAction';
++
++export function useTodoMessageAction(message: IMessage): MessageActionConfig | null {
++	const { data: todoId, isSuccess } = useMessageTodo(message);
++	const { create, remove } = useTodoMutations();
++
++	if (!isSuccess || message.temp || message.private || message.t === 'rm') {
++		return null;
++	}
++
++	return {
++		id: todoId ? 'remove-from-todos' : 'add-to-todos',
++		icon: 'list-bullets',
++		label: todoId ? 'Remove_from_to_dos' : 'Add_to_to_dos',
++		group: 'menu',
++		type: 'interaction',
++		order: 4,
++		action: () => {
++			if (todoId) {
++				remove.mutate({ todoId });
++				return;
++			}
++			create.mutate({ mid: message._id });
++		},
++	};
++}
+diff --git a/apps/meteor/client/hooks/todos/useTodoMessagePreviews.ts b/apps/meteor/client/hooks/todos/useTodoMessagePreviews.ts
+new file mode 100644
+index 0000000..d4f031b
+--- /dev/null
++++ b/apps/meteor/client/hooks/todos/useTodoMessagePreviews.ts
+@@ -0,0 +1,60 @@
++import type { IMessage } from '@rocket.chat/core-typings';
++import { isE2EEMessage } from '@rocket.chat/core-typings';
++import type { Todo } from '@rocket.chat/rest-typings';
++import { useEndpoint, useUserId } from '@rocket.chat/ui-contexts';
++import { useQuery } from '@tanstack/react-query';
++
++import { todoQueryKeys } from './useTodos';
++import { mapMessageFromApi } from '../../lib/utils/mapMessageFromApi';
++
++export type TodoMessagePreview = { text: string } | { encrypted: true } | { attachment: true };
++
++const CHAT_MESSAGE_BATCH_LIMIT = 100;
++
++async function getMessagePreview(message: IMessage): Promise<TodoMessagePreview | undefined> {
++	if (message.private || message.t === 'rm') {
++		return;
++	}
++
++	if (isE2EEMessage(message)) {
++		try {
++			const { e2e } = await import('../../lib/e2ee/rocketchat.e2e');
++			const decrypted = await e2e.decryptMessage(message);
++			if (decrypted.e2e !== 'done') {
++				return { encrypted: true };
++			}
++			message = decrypted;
++		} catch {
++			return { encrypted: true };
++		}
++	}
++
++	if (message.msg) {
++		return { text: message.msg };
++	}
++	if (message.attachments?.length) {
++		return { attachment: true };
++	}
++}
++
++export function useTodoMessagePreviews(todos: Todo[] | undefined) {
++	const userId = useUserId();
++	const getMessages = useEndpoint('POST', '/v1/chat.getMessages');
++	const messageIds = todos?.flatMap(({ message }) => (message?.status === 'available' && !message.msg ? [message._id] : [])) ?? [];
++
++	return useQuery({
++		queryKey: [...todoQueryKeys.owner(userId), 'previews', messageIds],
++		enabled: !!userId && messageIds.length > 0,
++		queryFn: async ({ signal }) => {
++			const requests = Array.from({ length: Math.ceil(messageIds.length / CHAT_MESSAGE_BATCH_LIMIT) }, (_, index) => {
++				const start = index * CHAT_MESSAGE_BATCH_LIMIT;
++				return getMessages({ messageIds: messageIds.slice(start, start + CHAT_MESSAGE_BATCH_LIMIT) }, { signal });
++			});
++			const results = await Promise.allSettled(requests);
++			const messages = results.flatMap((result) => (result.status === 'fulfilled' ? result.value.messages : []));
++			return new Map(
++				await Promise.all(messages.map(async (message) => [message._id, await getMessagePreview(mapMessageFromApi(message))] as const)),
++			);
++		},
++	});
++}
+diff --git a/apps/meteor/client/hooks/todos/useTodoMutations.ts b/apps/meteor/client/hooks/todos/useTodoMutations.ts
+new file mode 100644
+index 0000000..685223f
+--- /dev/null
++++ b/apps/meteor/client/hooks/todos/useTodoMutations.ts
+@@ -0,0 +1,32 @@
++import { useEndpoint, useToastMessageDispatch, useUserId } from '@rocket.chat/ui-contexts';
++import { useMutation, useQueryClient } from '@tanstack/react-query';
++import { useCallback } from 'react';
++
++import { todoQueryKeys } from './useTodos';
++
++export function useInvalidateTodos() {
++	const userId = useUserId();
++	const queryClient = useQueryClient();
++	return useCallback(async () => {
++		const queryKey = todoQueryKeys.owner(userId);
++		await queryClient.cancelQueries({ queryKey });
++		await queryClient.invalidateQueries({ queryKey });
++	}, [queryClient, userId]);
++}
++
++export function useTodoMutations() {
++	const createTodo = useEndpoint('POST', '/v1/todos.create');
++	const updateTodo = useEndpoint('POST', '/v1/todos.update');
++	const deleteTodo = useEndpoint('POST', '/v1/todos.delete');
++	const dispatchToastMessage = useToastMessageDispatch();
++	const invalidateTodos = useInvalidateTodos();
++	const options = {
++		onError: (error: Error) => dispatchToastMessage({ type: 'error', message: error }),
++		onSettled: () => void invalidateTodos(),
++	};
++	return {
++		create: useMutation({ mutationFn: createTodo, ...options }),
++		update: useMutation({ mutationFn: updateTodo, ...options }),
++		remove: useMutation({ mutationFn: deleteTodo, ...options }),
++	};
++}
+diff --git a/apps/meteor/client/hooks/todos/useTodoUpdates.ts b/apps/meteor/client/hooks/todos/useTodoUpdates.ts
+new file mode 100644
+index 0000000..e919418
+--- /dev/null
++++ b/apps/meteor/client/hooks/todos/useTodoUpdates.ts
+@@ -0,0 +1,40 @@
++import type { IUser } from '@rocket.chat/core-typings';
++import { useConnectionStatus, useOnLogout, useStream } from '@rocket.chat/ui-contexts';
++import { useQueryClient } from '@tanstack/react-query';
++import { useEffect } from 'react';
++
++import { useInvalidateTodos } from './useTodoMutations';
++import { todoQueryKeys } from './useTodos';
++
++export function useTodoUpdates({ _id: userId, roles }: Pick<IUser, '_id' | 'roles'>) {
++	const invalidateTodos = useInvalidateTodos();
++	const notifyUser = useStream('notify-user');
++	const notifyLogged = useStream('notify-logged');
++	const { connected } = useConnectionStatus();
++	const queryClient = useQueryClient();
++	const onLogout = useOnLogout();
++	const workspaceRoles = roles.join(',');
++
++	useEffect(() => {
++		const stopTodos = notifyUser(`${userId}/todos-changed`, () => void invalidateTodos());
++		const stopSubscriptions = notifyUser(`${userId}/subscriptions-changed`, (action, _subscription) => {
++			if (action !== 'updated') {
++				void invalidateTodos();
++			}
++		});
++		const stopPermissions = notifyLogged('permissions-changed', () => void invalidateTodos());
++		return () => {
++			stopTodos();
++			stopSubscriptions();
++			stopPermissions();
++		};
++	}, [userId, notifyUser, notifyLogged, invalidateTodos]);
++
++	useEffect(() => {
++		if (connected) {
++			void invalidateTodos();
++		}
++	}, [connected, invalidateTodos, workspaceRoles]);
++
++	useEffect(() => onLogout(() => queryClient.removeQueries({ queryKey: todoQueryKeys.owner(userId) })), [onLogout, queryClient, userId]);
++}
+diff --git a/apps/meteor/client/hooks/todos/useTodos.ts b/apps/meteor/client/hooks/todos/useTodos.ts
+new file mode 100644
+index 0000000..641ca0f
+--- /dev/null
++++ b/apps/meteor/client/hooks/todos/useTodos.ts
+@@ -0,0 +1,70 @@
++import type { Todo } from '@rocket.chat/rest-typings';
++import type { EndpointFunction } from '@rocket.chat/ui-contexts';
++import { useEndpoint, useUserId } from '@rocket.chat/ui-contexts';
++import { useQuery } from '@tanstack/react-query';
++import { useCallback } from 'react';
++
++const LIST_PAGE_SIZE = 100;
++
++export const todoQueryKeys = {
++	owner: (userId: string | undefined) => ['todos', userId] as const,
++	count: (userId: string | undefined) => [...todoQueryKeys.owner(userId), 'count'] as const,
++	list: (userId: string | undefined) => [...todoQueryKeys.owner(userId), 'list'] as const,
++	room: (userId: string | undefined, rid: string) => [...todoQueryKeys.owner(userId), 'room', rid] as const,
++};
++
++async function fetchTodos(listTodos: EndpointFunction<'GET', '/v1/todos.list'>, signal: AbortSignal, rid?: string): Promise<Todo[]> {
++	const params = rid === undefined ? {} : { rid };
++	const first = await listTodos({ ...params, count: 0 }, { signal });
++	if (!first.count || first.count >= first.total) {
++		return first.todos;
++	}
++
++	const second = await listTodos({ ...params, count: LIST_PAGE_SIZE, offset: first.count }, { signal });
++	const loadedCount = first.count + second.count;
++	const requests = second.count
++		? Array.from({ length: Math.ceil((second.total - loadedCount) / second.count) }, (_, index) =>
++				listTodos({ ...params, count: second.count, offset: loadedCount + index * second.count }, { signal }),
++			)
++		: [];
++	const pages = await Promise.all(requests);
++	return [...new Map([first, second, ...pages].flatMap(({ todos }) => todos.map((todo) => [todo._id, todo] as const))).values()];
++}
++
++export function useTodoOpenCount() {
++	const userId = useUserId();
++	const listTodos = useEndpoint('GET', '/v1/todos.list');
++	return useQuery({
++		queryKey: todoQueryKeys.count(userId),
++		queryFn: async ({ signal }) => (await listTodos({ status: 'open', count: 1 }, { signal })).openCount,
++		enabled: !!userId,
++		staleTime: Infinity,
++	});
++}
++
++export function useTodos() {
++	const userId = useUserId();
++	const listTodos = useEndpoint('GET', '/v1/todos.list');
++	return useQuery({
++		queryKey: todoQueryKeys.list(userId),
++		queryFn: ({ signal }) => fetchTodos(listTodos, signal),
++		enabled: !!userId,
++		refetchInterval: 30_000,
++	});
++}
++
++export function useMessageTodo({ _id, rid }: { _id: string; rid: string }) {
++	const userId = useUserId();
++	const listTodos = useEndpoint('GET', '/v1/todos.list');
++	const select = useCallback((todos: Map<string, string>) => todos.get(_id) ?? null, [_id]);
++	return useQuery({
++		queryKey: todoQueryKeys.room(userId, rid),
++		queryFn: async ({ signal }) => {
++			const todos = await fetchTodos(listTodos, signal, rid);
++			return new Map(todos.flatMap((todo) => (todo.message ? [[todo.message._id, todo._id]] : [])));
++		},
++		select,
++		enabled: !!userId && !!rid,
++		staleTime: Infinity,
++	});
++}
+diff --git a/apps/meteor/client/navbar/NavBarItemTodos.tsx b/apps/meteor/client/navbar/NavBarItemTodos.tsx
+new file mode 100644
+index 0000000..4f15e46
+--- /dev/null
++++ b/apps/meteor/client/navbar/NavBarItemTodos.tsx
+@@ -0,0 +1,36 @@
++import { Badge, NavBarItem } from '@rocket.chat/fuselage';
++import { useCurrentRoutePath, useLayout, useRouter, useUserId } from '@rocket.chat/ui-contexts';
++import { useTranslation } from 'react-i18next';
++
++import { useTodoOpenCount } from '../hooks/todos/useTodos';
++
++const NavBarItemTodos = () => {
++	const { t } = useTranslation();
++	const userId = useUserId();
++	const { navigate } = useRouter();
++	const { sidebar } = useLayout();
++	const currentPage = useCurrentRoutePath()?.split('?')[0] === '/todos';
++	const { data: count } = useTodoOpenCount();
++
++	if (!userId) {
++		return null;
++	}
++
++	return (
++		<NavBarItem
++			icon='list-bullets'
++			title={t('To_dos')}
++			aria-label={t('To_dos')}
++			aria-description={count !== undefined ? t('Todo_open_count', { count }) : undefined}
++			aria-current={currentPage ? 'page' : undefined}
++			pressed={currentPage}
++			badge={count !== undefined && <Badge variant='primary'>{count}</Badge>}
++			onClick={() => {
++				sidebar.toggle();
++				navigate('/todos');
++			}}
++		/>
++	);
++};
++
++export default NavBarItemTodos;
+diff --git a/apps/meteor/client/navbar/NavBarPagesGroup/NavBarPagesGroup.tsx b/apps/meteor/client/navbar/NavBarPagesGroup/NavBarPagesGroup.tsx
+index 946ea59..b72ce3a 100644
+--- a/apps/meteor/client/navbar/NavBarPagesGroup/NavBarPagesGroup.tsx
++++ b/apps/meteor/client/navbar/NavBarPagesGroup/NavBarPagesGroup.tsx
+@@ -8,6 +8,7 @@ import NavBarItemHomePage from './NavBarItemHomePage';
+ import NavBarItemMarketPlaceMenu from './NavBarItemMarketPlaceMenu';
+ import NavBarItemSort from './NavBarItemSort';
+ import NavBarPagesStackMenu from './NavBarPagesStackMenu';
++import NavBarItemTodos from '../NavBarItemTodos';
+ 
+ const NavBarPagesGroup = () => {
+ 	const { t } = useTranslation();
+@@ -28,6 +29,7 @@ const NavBarPagesGroup = () => {
+ 			)}
+ 			{showMarketplace && !isMobile && <NavBarItemMarketPlaceMenu />}
+ 			{!isMobile && <NavBarItemSort />}
++			<NavBarItemTodos />
+ 			<NavBarItemCreateNew />
+ 		</NavBarGroup>
+ 	);
+diff --git a/apps/meteor/client/sidebar/SidebarRail/SidebarRailHeader.tsx b/apps/meteor/client/sidebar/SidebarRail/SidebarRailHeader.tsx
+index 9257631..b00295b 100644
+--- a/apps/meteor/client/sidebar/SidebarRail/SidebarRailHeader.tsx
++++ b/apps/meteor/client/sidebar/SidebarRail/SidebarRailHeader.tsx
+@@ -4,6 +4,7 @@ import { useVideoConfWindowEnabled } from '@rocket.chat/ui-video-conf';
+ import { useTranslation } from 'react-i18next';
+ 
+ import NavBarItemOngoingCalls from '../../navbar/NavBarItemOngoingCalls';
++import NavBarItemTodos from '../../navbar/NavBarItemTodos';
+ import NavBarNavigation from '../../navbar/NavBarNavigation';
+ 
+ const SidebarRailHeader = () => {
+@@ -17,7 +18,10 @@ const SidebarRailHeader = () => {
+ 				<Box is='img' src='/images/logo/icon.svg' alt='Rocket.Chat' size='x28' />
+ 			</NavBarSection>
+ 			<NavBarNavigation />
+-			<NavBarSection>{user && showOngoingCalls && <NavBarItemOngoingCalls />}</NavBarSection>
++			<NavBarSection>
++				<NavBarItemTodos />
++				{user && showOngoingCalls && <NavBarItemOngoingCalls />}
++			</NavBarSection>
+ 		</NavBarComponent>
+ 	);
+ };
+diff --git a/apps/meteor/client/startup/routes.tsx b/apps/meteor/client/startup/routes.tsx
+index ecd60f2..3f4ff6f 100644
+--- a/apps/meteor/client/startup/routes.tsx
++++ b/apps/meteor/client/startup/routes.tsx
+@@ -29,6 +29,7 @@ const NotFoundPage = lazy(() => import('../views/notFound/NotFoundPage'));
+ const CallHistoryPage = lazy(() => import('../views/mediaCallHistory/CallHistoryPage'));
+ const SidebarRailCallPanel = lazy(() => import('../sidebar/SidebarRail/SidebarRailCallPanel'));
+ const SearchPage = lazy(() => import('../views/search/SearchPage'));
++const TodosPage = lazy(() => import('../views/todos/TodosPage'));
+ 
+ declare module '@rocket.chat/ui-contexts' {
+ 	interface IRouterPaths {
+@@ -120,6 +121,10 @@ declare module '@rocket.chat/ui-contexts' {
+ 			pathname: '/search';
+ 			pattern: '/search';
+ 		};
++		'todos': {
++			pathname: '/todos';
++			pattern: '/todos';
++		};
+ 	}
+ }
+ 
+@@ -265,6 +270,15 @@ router.defineRoutes([
+ 			</MainLayout>,
+ 		),
+ 	},
++	{
++		path: '/todos',
++		id: 'todos',
++		element: appLayout.wrap(
++			<MainLayout>
++				<TodosPage />
++			</MainLayout>,
++		),
++	},
+ 	{
+ 		path: '*',
+ 		id: 'not-found',
+diff --git a/apps/meteor/client/views/room/hooks/useGoToRoom.ts b/apps/meteor/client/views/room/hooks/useGoToRoom.ts
+index 373f153..b28f2d0 100644
+--- a/apps/meteor/client/views/room/hooks/useGoToRoom.ts
++++ b/apps/meteor/client/views/room/hooks/useGoToRoom.ts
+@@ -8,6 +8,7 @@ import { Subscriptions } from '../../../stores';
+ type GoToRoomByIdOptions = {
+ 	replace?: boolean;
+ 	routeParamsOverrides?: Record<string, string>;
++	search?: Record<string, string>;
+ };
+ 
+ export const useGoToRoom = (): ((roomId: IRoom['_id'], options?: GoToRoomByIdOptions) => Promise<void>) => {
+@@ -19,10 +20,11 @@ export const useGoToRoom = (): ((roomId: IRoom['_id'], options?: GoToRoomByIdOpt
+ 	return useStableCallback(async (roomId: IRoom['_id'], options?: GoToRoomByIdOptions) => {
+ 		if (!roomId) return;
+ 
++		const { search, ...routeOptions } = options ?? {};
+ 		const subscription: ISubscription | undefined = Subscriptions.state.find((record) => record.rid === roomId);
+ 
+ 		if (subscription) {
+-			roomCoordinator.openRouteLink(subscription.t, subscription, router.getSearchParameters(), options);
++			roomCoordinator.openRouteLink(subscription.t, subscription, search ?? router.getSearchParameters(), routeOptions);
+ 			return;
+ 		}
+ 
+@@ -31,7 +33,7 @@ export const useGoToRoom = (): ((roomId: IRoom['_id'], options?: GoToRoomByIdOpt
+ 			if (!room) {
+ 				throw new Error('Room not found');
+ 			}
+-			roomCoordinator.openRouteLink(room.t, { rid: room._id, ...room }, router.getSearchParameters(), options);
++			roomCoordinator.openRouteLink(room.t, { rid: room._id, ...room }, search ?? router.getSearchParameters(), routeOptions);
+ 		} catch (error) {
+ 			dispatchToastMessage({ type: 'error', message: error });
+ 		}
+diff --git a/apps/meteor/client/views/root/MainLayout/LoggedInArea.tsx b/apps/meteor/client/views/root/MainLayout/LoggedInArea.tsx
+index ab7b2ea..07d781c 100644
+--- a/apps/meteor/client/views/root/MainLayout/LoggedInArea.tsx
++++ b/apps/meteor/client/views/root/MainLayout/LoggedInArea.tsx
+@@ -1,6 +1,7 @@
+ import { useUser } from '@rocket.chat/ui-contexts';
+ import type { ReactNode } from 'react';
+ 
++import { useTodoUpdates } from '../../../hooks/todos/useTodoUpdates';
+ import MediaPlayerProvider from '../../../providers/MediaPlayerProvider';
+ import { useCustomEmoji } from '../hooks/loggedIn/useCustomEmoji';
+ import { useDesktopUnreadAlert } from '../hooks/loggedIn/useDesktopUnreadAlert';
+@@ -30,6 +31,7 @@ const LoggedInArea = ({ children }: LoggedInAreaProps) => {
+ 	useFontStylePreference();
+ 	useUnread();
+ 	useNotifyUser(user);
++	useTodoUpdates(user);
+ 	useUpdateVideoConfUser(user._id);
+ 	useNotificationUserCalendar(user);
+ 	useDesktopUnreadAlert();
+diff --git a/apps/meteor/client/views/todos/TodoRow.tsx b/apps/meteor/client/views/todos/TodoRow.tsx
+new file mode 100644
+index 0000000..f05d3e1
+--- /dev/null
++++ b/apps/meteor/client/views/todos/TodoRow.tsx
+@@ -0,0 +1,89 @@
++import { IconButton, Text } from '@rocket.chat/fuselage';
++import type { Todo } from '@rocket.chat/rest-typings';
++import { memo } from 'react';
++import { useTranslation } from 'react-i18next';
++
++import { TodoMessageButton } from './layout/TodoMessageButton';
++import { TodoRowLayout } from './layout/TodoRowLayout';
++import type { TodoMessagePreview } from '../../hooks/todos/useTodoMessagePreviews';
++
++const MESSAGE_PREVIEW_LENGTH = 160;
++
++function shortenMessage(message: string): string {
++	const characters = Array.from(message.replace(/\s+/g, ' ').trim());
++	return characters.length > MESSAGE_PREVIEW_LENGTH ? `${characters.slice(0, MESSAGE_PREVIEW_LENGTH).join('')}…` : characters.join('');
++}
++
++type TodoRowProps = {
++	todo: Todo;
++	preview?: TodoMessagePreview;
++	formatDate: (date: string) => string;
++	onOpenMessage: (rid: string, mid: string) => void;
++	onToggle: (todo: Todo) => void;
++	onEdit: (todo: Todo) => void;
++	onRemove: (todoId: string) => void;
++};
++
++const TodoRow = ({ todo, preview, formatDate, onOpenMessage, onToggle, onEdit, onRemove }: TodoRowProps) => {
++	const { t } = useTranslation();
++	const toggleLabel = todo.completed ? t('Mark_incomplete') : t('Mark_complete');
++	const { message } = todo;
++	let { title } = todo;
++	if (message?.status === 'deleted') {
++		title = t('Todo_message_deleted');
++	}
++	if (message?.status === 'noAccess') {
++		title = t('Todo_no_access');
++	}
++	if (message?.status === 'available') {
++		title = shortenMessage(message.msg) || t('Message');
++		if (preview && 'text' in preview) {
++			title = shortenMessage(preview.text) || title;
++		} else if (preview && 'encrypted' in preview) {
++			title = t('Encrypted_message_preview_unavailable');
++		} else if (preview && 'attachment' in preview) {
++			title = t('Message_with_attachment');
++		}
++	}
++
++	return (
++		<TodoRowLayout
++			toggle={
++				<IconButton
++					size='small'
++					icon={todo.completed ? 'circle-check' : 'circle-unfilled'}
++					variant={todo.completed ? 'success' : undefined}
++					aria-label={toggleLabel}
++					title={toggleLabel}
++					onClick={() => onToggle(todo)}
++				/>
++			}
++			actions={
++				<>
++					{!message && <IconButton size='small' icon='edit' aria-label={t('Edit')} title={t('Edit')} onClick={() => onEdit(todo)} />}
++					<IconButton size='small' icon='trash' aria-label={t('Remove')} title={t('Remove')} onClick={() => onRemove(todo._id)} />
++				</>
++			}
++		>
++			{message?.status === 'available' ? (
++				<TodoMessageButton title={title ?? t('Message')} onClick={() => onOpenMessage(message.rid, message._id)}>
++					<Text is='span' fontScale='c1' color='secondary-info'>
++						{message.u.username}
++					</Text>
++					<Text is='span' fontScale='c1' color='secondary-info'>
++						{message.roomName}
++					</Text>
++					<Text is='time' dateTime={message.ts} fontScale='c1' color='secondary-info'>
++						{formatDate(message.ts)}
++					</Text>
++				</TodoMessageButton>
++			) : (
++				<Text is='span' fontScale='p2b' color={message ? 'secondary-info' : undefined}>
++					{title}
++				</Text>
++			)}
++		</TodoRowLayout>
++	);
++};
++
++export default memo(TodoRow);
+diff --git a/apps/meteor/client/views/todos/TodoTitleModal.tsx b/apps/meteor/client/views/todos/TodoTitleModal.tsx
+new file mode 100644
+index 0000000..df23d84
+--- /dev/null
++++ b/apps/meteor/client/views/todos/TodoTitleModal.tsx
+@@ -0,0 +1,70 @@
++import { Field, FieldError, FieldGroup, FieldLabel, FieldRow, TextInput } from '@rocket.chat/fuselage';
++import { TODO_TITLE_MAX_LENGTH } from '@rocket.chat/rest-typings';
++import { GenericModal, useFormSubmitWithDirtyCheck } from '@rocket.chat/ui-client';
++import { useId } from 'react';
++import { useForm } from 'react-hook-form';
++import { useTranslation } from 'react-i18next';
++
++import ModalForm from '../../components/ModalForm';
++
++type TodoTitleModalProps = { title?: string; onSave: (title: string) => Promise<boolean>; onClose: () => void };
++
++type TodoTitleForm = { title: string };
++
++const TodoTitleModal = ({ title, onSave, onClose }: TodoTitleModalProps) => {
++	const { t } = useTranslation();
++	const id = useId();
++	const {
++		register,
++		handleSubmit,
++		formState: { errors, isDirty, isSubmitting },
++	} = useForm<TodoTitleForm>({ defaultValues: { title: title ?? '' } });
++	const editing = title !== undefined;
++	const save = useFormSubmitWithDirtyCheck(
++		async ({ title }: TodoTitleForm) => {
++			if (await onSave(title.trim())) {
++				onClose();
++			}
++		},
++		{ isDirty: !editing || isDirty },
++	);
++
++	return (
++		<GenericModal
++			title={editing ? t('Todo_edit') : t('Add_to_do')}
++			icon={null}
++			confirmText={editing ? t('Save') : t('Add_to_do')}
++			confirmLoading={isSubmitting}
++			cancelDisabled={isSubmitting}
++			onCancel={onClose}
++			wrapperFunction={(props) => <ModalForm {...props} onSubmit={handleSubmit(save)} />}
++		>
++			<FieldGroup>
++				<Field>
++					<FieldLabel htmlFor={id} required>
++						{t('Title')}
++					</FieldLabel>
++					<FieldRow>
++						<TextInput
++							id={id}
++							autoFocus
++							aria-required='true'
++							aria-invalid={!!errors.title}
++							aria-describedby={errors.title ? `${id}-error` : undefined}
++							{...register('title', {
++								validate: {
++									required: (value) => !!value.trim() || t('Todo_title_required'),
++									length: (value) =>
++										Array.from(value).length <= TODO_TITLE_MAX_LENGTH || t('Todo_title_too_long', { max: TODO_TITLE_MAX_LENGTH }),
++								},
++							})}
++						/>
++					</FieldRow>
++					{errors.title && <FieldError id={`${id}-error`}>{errors.title.message}</FieldError>}
++				</Field>
++			</FieldGroup>
++		</GenericModal>
++	);
++};
++
++export default TodoTitleModal;
+diff --git a/apps/meteor/client/views/todos/TodosPage.tsx b/apps/meteor/client/views/todos/TodosPage.tsx
+new file mode 100644
+index 0000000..5fe0271
+--- /dev/null
++++ b/apps/meteor/client/views/todos/TodosPage.tsx
+@@ -0,0 +1,27 @@
++import { useFormatDateAndTime } from '@rocket.chat/ui-client';
++
++import { TodosPageView } from './TodosPageView';
++import { useTodoPageActions } from './useTodoPageActions';
++import { useTodoMessagePreviews } from '../../hooks/todos/useTodoMessagePreviews';
++import { useTodos } from '../../hooks/todos/useTodos';
++
++const TodosPage = () => {
++	const { data, isPending, isError, refetch } = useTodos();
++	const { data: previews } = useTodoMessagePreviews(data);
++	const actions = useTodoPageActions();
++	const formatDate = useFormatDateAndTime();
++
++	return (
++		<TodosPageView
++			todos={data}
++			previews={previews}
++			loading={isPending}
++			failed={isError}
++			onRetry={() => void refetch()}
++			formatDate={formatDate}
++			{...actions}
++		/>
++	);
++};
++
++export default TodosPage;
+diff --git a/apps/meteor/client/views/todos/TodosPageView.tsx b/apps/meteor/client/views/todos/TodosPageView.tsx
+new file mode 100644
+index 0000000..85801c1
+--- /dev/null
++++ b/apps/meteor/client/views/todos/TodosPageView.tsx
+@@ -0,0 +1,81 @@
++import { Button, Callout, Text } from '@rocket.chat/fuselage';
++import type { Todo, TodoSort } from '@rocket.chat/rest-typings';
++import { Page, PageHeader } from '@rocket.chat/ui-client';
++import type { ComponentProps } from 'react';
++import { useMemo, useState } from 'react';
++import { useTranslation } from 'react-i18next';
++
++import TodoRow from './TodoRow';
++import { TodoFilters } from './layout/TodoFilters';
++import { TodoListSection } from './layout/TodoListSection';
++import { TodoPageContent } from './layout/TodoPageContent';
++import { compareTodosByMessageDate } from '../../../lib/todos';
++import type { TodoMessagePreview } from '../../hooks/todos/useTodoMessagePreviews';
++
++export type TodosPageViewProps = Omit<ComponentProps<typeof TodoRow>, 'todo' | 'preview'> & {
++	todos: Todo[] | undefined;
++	previews: ReadonlyMap<string, TodoMessagePreview | undefined> | undefined;
++	loading: boolean;
++	failed: boolean;
++	onAdd: () => void;
++	onRetry: () => void;
++};
++
++export function TodosPageView({ todos, previews, loading, failed, onAdd, onRetry, ...rowActions }: TodosPageViewProps) {
++	const { t } = useTranslation();
++	const [sort, setSort] = useState<TodoSort>('added');
++	const [room, setRoom] = useState('');
++	const rooms = useMemo(() => {
++		const names = new Map<string, string>();
++		todos?.forEach(({ message }) => {
++			if (message && message.status !== 'noAccess') {
++				names.set(message.rid, message.roomName);
++			}
++		});
++		return [...names].sort(([, a], [, b]) => a.localeCompare(b));
++	}, [todos]);
++	const roomFilter = rooms.some(([rid]) => rid === room) ? room : '';
++	const filteredTodos = useMemo(() => {
++		const filtered = todos?.filter(({ message }) => !roomFilter || message?.rid === roomFilter) ?? [];
++		return sort === 'messageDate' ? filtered.sort(compareTodosByMessageDate) : filtered;
++	}, [roomFilter, sort, todos]);
++	const open = filteredTodos.filter(({ completed }) => !completed);
++	const completed = filteredTodos.filter(({ completed }) => completed);
++	const renderTodo = (todo: Todo) => (
++		<TodoRow
++			key={todo._id}
++			todo={todo}
++			preview={todo.message?.status === 'available' ? previews?.get(todo.message._id) : undefined}
++			{...rowActions}
++		/>
++	);
++
++	return (
++		<Page>
++			<PageHeader title={t('To_dos')}>
++				<Button variant='primary' icon='plus' onClick={onAdd}>
++					{t('Add_to_do')}
++				</Button>
++			</PageHeader>
++			<TodoPageContent loading={loading}>
++				<TodoFilters sort={sort} onSort={setSort} room={roomFilter} onRoom={setRoom} rooms={rooms} />
++				{loading && <Text role='status'>{t('Loading')}</Text>}
++				{failed && (
++					<Callout type='danger' title={t('Todo_list_load_failed')}>
++						<Button onClick={onRetry}>{t('Retry')}</Button>
++					</Callout>
++				)}
++				{todos && (
++					<>
++						<TodoListSection title={t('In_progress')} count={open.length} emptyText={t('Todo_section_empty')}>
++							{open.map(renderTodo)}
++						</TodoListSection>
++						<TodoListSection title={t('Completed')} count={completed.length} emptyText={t('Todo_section_empty')}>
++							{completed.map(renderTodo)}
++						</TodoListSection>
++					</>
++				)}
++			</TodoPageContent>
++		</Page>
++	);
++}
+diff --git a/apps/meteor/client/views/todos/layout/TodoFilters.tsx b/apps/meteor/client/views/todos/layout/TodoFilters.tsx
+new file mode 100644
+index 0000000..32b97f4
+--- /dev/null
++++ b/apps/meteor/client/views/todos/layout/TodoFilters.tsx
+@@ -0,0 +1,45 @@
++import { Field, FieldLabel, FieldRow, Box, Select } from '@rocket.chat/fuselage';
++import type { TodoSort } from '@rocket.chat/rest-typings';
++import { useId } from 'react';
++import { useTranslation } from 'react-i18next';
++
++import './TodoListLayout.css';
++
++type TodoFiltersProps = {
++	sort: TodoSort;
++	onSort: (sort: TodoSort) => void;
++	room: string;
++	onRoom: (rid: string) => void;
++	rooms: [string, string][];
++};
++
++export function TodoFilters({ sort, onSort, room, onRoom, rooms }: TodoFiltersProps) {
++	const { t } = useTranslation();
++	const sortId = useId();
++	const filterId = useId();
++
++	return (
++		<Box className='todos-filters'>
++			<Field>
++				<FieldLabel htmlFor={sortId}>{t('Sort')}</FieldLabel>
++				<FieldRow>
++					<Select
++						id={sortId}
++						value={sort}
++						onChange={onSort}
++						options={[
++							['added', t('Todo_date_added')],
++							['messageDate', t('Todo_message_date')],
++						]}
++					/>
++				</FieldRow>
++			</Field>
++			<Field>
++				<FieldLabel htmlFor={filterId}>{t('Filter')}</FieldLabel>
++				<FieldRow>
++					<Select id={filterId} value={room} onChange={onRoom} options={[['', t('All_rooms')], ...rooms]} />
++				</FieldRow>
++			</Field>
++		</Box>
++	);
++}
+diff --git a/apps/meteor/client/views/todos/layout/TodoListLayout.css b/apps/meteor/client/views/todos/layout/TodoListLayout.css
+new file mode 100644
+index 0000000..22d3bce
+--- /dev/null
++++ b/apps/meteor/client/views/todos/layout/TodoListLayout.css
+@@ -0,0 +1,44 @@
++.todos-filters {
++	display: grid;
++	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
++	gap: 16px;
++}
++
++.todos-list-row {
++	display: grid;
++	grid-template-columns: auto minmax(0, 1fr) auto;
++	align-items: center;
++	gap: 8px;
++	min-height: 52px;
++	padding-block: 8px;
++	padding-inline: 4px;
++	border-block-end: 1px solid var(--rcx-color-stroke-extra-light);
++}
++
++.todos-list-content {
++	min-width: 0;
++	overflow-wrap: anywhere;
++}
++
++.todos-list-message-link {
++	display: flex;
++	flex-direction: column;
++	gap: 4px;
++	padding: 0;
++	border: 0;
++	border-radius: 4px;
++	background: none;
++	color: inherit;
++	font: inherit;
++	text-align: start;
++	cursor: pointer;
++}
++
++.todos-list-message-link:hover > :first-child {
++	text-decoration: underline;
++}
++
++.todos-list-message-link:focus-visible {
++	outline: 2px solid var(--rcx-color-stroke-highlight);
++	outline-offset: 2px;
++}
+diff --git a/apps/meteor/client/views/todos/layout/TodoListSection.tsx b/apps/meteor/client/views/todos/layout/TodoListSection.tsx
+new file mode 100644
+index 0000000..44bf13d
+--- /dev/null
++++ b/apps/meteor/client/views/todos/layout/TodoListSection.tsx
+@@ -0,0 +1,31 @@
++import { Badge, Stack, Text } from '@rocket.chat/fuselage';
++import type { ReactNode } from 'react';
++
++type TodoListSectionProps = {
++	title: string;
++	count: number;
++	emptyText: string;
++	children: ReactNode;
++};
++
++export function TodoListSection({ title, count, emptyText, children }: TodoListSectionProps) {
++	return (
++		<Stack is='section' aria-label={title} gap={8}>
++			<Stack direction='row' align='center' gap={8}>
++				<Text is='h2' fontScale='h4'>
++					{title}
++				</Text>
++				<Badge variant='secondary'>{count}</Badge>
++			</Stack>
++			{count ? (
++				<Stack is='ul' aria-label={title}>
++					{children}
++				</Stack>
++			) : (
++				<Text is='p' fontScale='p2' color='secondary-info'>
++					{emptyText}
++				</Text>
++			)}
++		</Stack>
++	);
++}
+diff --git a/apps/meteor/client/views/todos/layout/TodoMessageButton.tsx b/apps/meteor/client/views/todos/layout/TodoMessageButton.tsx
+new file mode 100644
+index 0000000..328d562
+--- /dev/null
++++ b/apps/meteor/client/views/todos/layout/TodoMessageButton.tsx
+@@ -0,0 +1,19 @@
++import { Box, Stack, Text } from '@rocket.chat/fuselage';
++import type { ReactNode } from 'react';
++
++import './TodoListLayout.css';
++
++type TodoMessageButtonProps = { title: string; children: ReactNode; onClick: () => void };
++
++export function TodoMessageButton({ title, children, onClick }: TodoMessageButtonProps) {
++	return (
++		<Box is='button' type='button' className='todos-list-message-link' onClick={onClick} aria-label={title}>
++			<Text is='span' fontScale='p2b'>
++				{title}
++			</Text>
++			<Stack is='span' direction='row' gap={8} wrap>
++				{children}
++			</Stack>
++		</Box>
++	);
++}
+diff --git a/apps/meteor/client/views/todos/layout/TodoPageContent.tsx b/apps/meteor/client/views/todos/layout/TodoPageContent.tsx
+new file mode 100644
+index 0000000..b595acd
+--- /dev/null
++++ b/apps/meteor/client/views/todos/layout/TodoPageContent.tsx
+@@ -0,0 +1,19 @@
++import { Stack } from '@rocket.chat/fuselage';
++import { PageScrollableContent } from '@rocket.chat/ui-client';
++import type { ReactNode } from 'react';
++
++import ContentColumn from '../../../components/ContentColumn';
++
++type TodoPageContentProps = { loading: boolean; children: ReactNode };
++
++export function TodoPageContent({ loading, children }: TodoPageContentProps) {
++	return (
++		<PageScrollableContent>
++			<ContentColumn size='wide'>
++				<Stack gap={24} aria-busy={loading}>
++					{children}
++				</Stack>
++			</ContentColumn>
++		</PageScrollableContent>
++	);
++}
+diff --git a/apps/meteor/client/views/todos/layout/TodoRowLayout.tsx b/apps/meteor/client/views/todos/layout/TodoRowLayout.tsx
+new file mode 100644
+index 0000000..118b65d
+--- /dev/null
++++ b/apps/meteor/client/views/todos/layout/TodoRowLayout.tsx
+@@ -0,0 +1,18 @@
++import { Box, Stack } from '@rocket.chat/fuselage';
++import type { ReactNode } from 'react';
++
++import './TodoListLayout.css';
++
++type TodoRowLayoutProps = { toggle: ReactNode; children: ReactNode; actions: ReactNode };
++
++export function TodoRowLayout({ toggle, children, actions }: TodoRowLayoutProps) {
++	return (
++		<Box is='li' className='todos-list-row'>
++			{toggle}
++			<Stack className='todos-list-content'>{children}</Stack>
++			<Stack direction='row' gap={4} align='center'>
++				{actions}
++			</Stack>
++		</Box>
++	);
++}
+diff --git a/apps/meteor/client/views/todos/useTodoPageActions.tsx b/apps/meteor/client/views/todos/useTodoPageActions.tsx
+new file mode 100644
+index 0000000..03db6ab
+--- /dev/null
++++ b/apps/meteor/client/views/todos/useTodoPageActions.tsx
+@@ -0,0 +1,56 @@
++import type { Todo } from '@rocket.chat/rest-typings';
++import { useCurrentModal, useSetModal, useUserId } from '@rocket.chat/ui-contexts';
++import { isValidElement, useCallback, useEffect, useRef } from 'react';
++
++import TodoTitleModal from './TodoTitleModal';
++import { useTodoMutations } from '../../hooks/todos/useTodoMutations';
++import { useGoToRoom } from '../room/hooks/useGoToRoom';
++
++export function useTodoPageActions() {
++	const setModal = useSetModal();
++	const userId = useUserId();
++	const currentModal = useCurrentModal();
++	const currentModalRef = useRef(currentModal);
++	currentModalRef.current = currentModal;
++	const goToRoom = useGoToRoom();
++	const {
++		create: { mutateAsync: create },
++		update: { mutate, mutateAsync: update },
++		remove: { mutate: remove },
++	} = useTodoMutations();
++
++	const close = useCallback(() => {
++		const modal = currentModalRef.current;
++		if (isValidElement(modal) && modal.type === TodoTitleModal) {
++			setModal();
++		}
++	}, [setModal]);
++	useEffect(() => close, [close, userId]);
++	const openTitleModal = useCallback(
++		(todo?: Todo) => {
++			setModal(
++				<TodoTitleModal
++					title={todo?.title ?? undefined}
++					onClose={close}
++					onSave={async (title) => {
++						try {
++							await (todo ? update({ todoId: todo._id, title }) : create({ title }));
++							return true;
++						} catch {
++							return false;
++						}
++					}}
++				/>,
++			);
++		},
++		[close, create, update, setModal],
++	);
++
++	return {
++		onAdd: useCallback(() => openTitleModal(), [openTitleModal]),
++		onEdit: openTitleModal,
++		onToggle: useCallback((todo: Todo) => mutate({ todoId: todo._id, completed: !todo.completed }), [mutate]),
++		onRemove: useCallback((todoId: string) => remove({ todoId }), [remove]),
++		onOpenMessage: useCallback((rid: string, mid: string) => void goToRoom(rid, { search: { msg: mid } }), [goToRoom]),
++	};
++}
+diff --git a/apps/meteor/lib/todos.ts b/apps/meteor/lib/todos.ts
+new file mode 100644
+index 0000000..7ffa1e4
+--- /dev/null
++++ b/apps/meteor/lib/todos.ts
+@@ -0,0 +1,10 @@
++import type { Todo } from '@rocket.chat/rest-typings';
++
++export function compareTodosByMessageDate(a: Todo, b: Todo): number {
++	const aDate = a.message?.status === 'available' ? a.message.ts : undefined;
++	const bDate = b.message?.status === 'available' ? b.message.ts : undefined;
++	if (aDate && bDate) {
++		return bDate.localeCompare(aDate);
++	}
++	return Number(!!bDate) - Number(!!aDate) || Number(!!b.message) - Number(!!a.message);
++}
+diff --git a/apps/meteor/server/api/index.ts b/apps/meteor/server/api/index.ts
+index 3f4d1a4..5b62b89 100644
+--- a/apps/meteor/server/api/index.ts
++++ b/apps/meteor/server/api/index.ts
+@@ -32,6 +32,7 @@ import './v1/settings';
+ import './v1/setupWizard';
+ import './v1/stats';
+ import './v1/subscriptions';
++import './v1/todos';
+ import './v1/users';
+ import './v1/videoConference';
+ import './v1/autotranslate';
+diff --git a/apps/meteor/server/api/v1/todos.ts b/apps/meteor/server/api/v1/todos.ts
+new file mode 100644
+index 0000000..4a50540
+--- /dev/null
++++ b/apps/meteor/server/api/v1/todos.ts
+@@ -0,0 +1,179 @@
++import {
++	ajv,
++	isTodoCreateParams,
++	isTodoDeleteParams,
++	isTodoListParams,
++	isTodoUpdateParams,
++	paginatedResponseProperties,
++	validateBadRequestErrorResponse,
++	validateForbiddenErrorResponse,
++	validateNotFoundErrorResponse,
++	validateUnauthorizedErrorResponse,
++	type Todo,
++	type TodoListResult,
++} from '@rocket.chat/rest-typings';
++
++import { createTodo, deleteTodo, listTodos, TodoError, updateTodo } from '../../lib/messaging/todos/todos';
++import { API } from '../api';
++import { getPaginationItems } from '../lib/getPaginationItems';
++
++const id = { type: 'string' };
++const date = { type: 'string', format: 'date-time' };
++const success = { type: 'boolean', enum: [true] };
++const messageReference = { _id: id, rid: id };
++const todo = {
++	type: 'object',
++	properties: {
++		_id: id,
++		title: { type: 'string', nullable: true },
++		completed: { type: 'boolean' },
++		completedAt: { ...date, nullable: true },
++		createdAt: date,
++		message: {
++			oneOf: [
++				{ type: 'null' },
++				{
++					type: 'object',
++					properties: {
++						...messageReference,
++						status: { const: 'available' },
++						roomName: { type: 'string' },
++						msg: { type: 'string' },
++						u: {
++							type: 'object',
++							properties: { _id: id, username: { type: 'string' } },
++							required: ['_id', 'username'],
++							additionalProperties: false,
++						},
++						ts: date,
++					},
++					required: ['_id', 'rid', 'status', 'roomName', 'msg', 'u', 'ts'],
++					additionalProperties: false,
++				},
++				{
++					type: 'object',
++					properties: { ...messageReference, status: { const: 'deleted' }, roomName: { type: 'string' } },
++					required: ['_id', 'rid', 'status', 'roomName'],
++					additionalProperties: false,
++				},
++				{
++					type: 'object',
++					properties: { ...messageReference, status: { const: 'noAccess' }, roomName: { type: 'null' } },
++					required: ['_id', 'rid', 'status', 'roomName'],
++					additionalProperties: false,
++				},
++			],
++		},
++	},
++	required: ['_id', 'title', 'completed', 'completedAt', 'createdAt', 'message'],
++	additionalProperties: false,
++};
++
++const todoResponse = ajv.compile<{ todo: Todo }>({
++	type: 'object',
++	properties: { todo, success },
++	required: ['todo', 'success'],
++	additionalProperties: false,
++});
++
++const listResponse = ajv.compile<TodoListResult>({
++	type: 'object',
++	properties: {
++		todos: { type: 'array', items: todo },
++		openCount: { type: 'integer', minimum: 0 },
++		...paginatedResponseProperties,
++		success,
++	},
++	required: ['todos', 'openCount', 'count', 'offset', 'total', 'success'],
++	additionalProperties: false,
++});
++
++const deleteResponse = ajv.compile<void>({
++	type: 'object',
++	properties: { success },
++	required: ['success'],
++	additionalProperties: false,
++});
++
++const errors = {
++	400: validateBadRequestErrorResponse,
++	401: validateUnauthorizedErrorResponse,
++};
++
++const mutationRateLimit = { numRequestsAllowed: 20, intervalTimeInMS: 10_000 };
++
++function handleTodoError(error: unknown) {
++	if (!(error instanceof TodoError)) {
++		throw error;
++	}
++	if (error.status === 404) {
++		return API.v1.notFound(error.message);
++	}
++	return API.v1.failure({ error: error.message, errorType: error.message });
++}
++
++API.v1.post(
++	'todos.create',
++	{
++		authRequired: true,
++		body: isTodoCreateParams,
++		rateLimiterOptions: mutationRateLimit,
++		response: { 200: todoResponse, ...errors, 403: validateForbiddenErrorResponse, 404: validateNotFoundErrorResponse },
++	},
++	async function action() {
++		try {
++			return API.v1.success({ todo: await createTodo(this.user, this.bodyParams) });
++		} catch (error) {
++			return handleTodoError(error);
++		}
++	},
++);
++
++API.v1.get(
++	'todos.list',
++	{
++		authRequired: true,
++		query: isTodoListParams,
++		rateLimiterOptions: { numRequestsAllowed: 60, intervalTimeInMS: 10_000 },
++		response: { 200: listResponse, ...errors },
++	},
++	async function action() {
++		const pagination = await getPaginationItems(this.queryParams);
++		return API.v1.success(await listTodos(this.user, { ...this.queryParams, ...pagination }));
++	},
++);
++
++API.v1.post(
++	'todos.update',
++	{
++		authRequired: true,
++		body: isTodoUpdateParams,
++		rateLimiterOptions: mutationRateLimit,
++		response: { 200: todoResponse, ...errors, 404: validateNotFoundErrorResponse },
++	},
++	async function action() {
++		try {
++			return API.v1.success({ todo: await updateTodo(this.user, this.bodyParams) });
++		} catch (error) {
++			return handleTodoError(error);
++		}
++	},
++);
++
++API.v1.post(
++	'todos.delete',
++	{
++		authRequired: true,
++		body: isTodoDeleteParams,
++		rateLimiterOptions: mutationRateLimit,
++		response: { 200: deleteResponse, ...errors, 404: validateNotFoundErrorResponse },
++	},
++	async function action() {
++		try {
++			await deleteTodo(this.userId, this.bodyParams.todoId);
++			return API.v1.success();
++		} catch (error) {
++			return handleTodoError(error);
++		}
++	},
++);
+diff --git a/apps/meteor/server/hooks/messages/notifyPersonalTodos.ts b/apps/meteor/server/hooks/messages/notifyPersonalTodos.ts
+new file mode 100644
+index 0000000..caa796c
+--- /dev/null
++++ b/apps/meteor/server/hooks/messages/notifyPersonalTodos.ts
+@@ -0,0 +1,35 @@
++import { isEditedMessage } from '@rocket.chat/core-typings';
++
++import { callbacks } from '../../lib/callbacks';
++import { SystemLogger } from '../../lib/logger/system';
++import { notifyTodosForMessageChanged } from '../../lib/messaging/todos/notifyTodosChanged';
++
++function invalidateMessageTodos(mid: string): void {
++	void notifyTodosForMessageChanged(mid).catch((err) =>
++		SystemLogger.error({ msg: 'Failed to notify personal to-dos of a message change', err }),
++	);
++}
++
++callbacks.add(
++	'afterSaveMessage',
++	(message) => {
++		if (isEditedMessage(message)) {
++			invalidateMessageTodos(message._id);
++		}
++		return message;
++	},
++	callbacks.priority.LOW,
++	'notifyPersonalTodosAfterMessageEdit',
++);
++
++callbacks.add(
++	'afterDeleteMessage',
++	(message) => {
++		if (message) {
++			invalidateMessageTodos(message._id);
++		}
++		return message;
++	},
++	callbacks.priority.LOW,
++	'notifyPersonalTodosAfterMessageDelete',
++);
+diff --git a/apps/meteor/server/hooks/rooms/notifyPersonalTodos.ts b/apps/meteor/server/hooks/rooms/notifyPersonalTodos.ts
+new file mode 100644
+index 0000000..864f525
+--- /dev/null
++++ b/apps/meteor/server/hooks/rooms/notifyPersonalTodos.ts
+@@ -0,0 +1,26 @@
++import { callbacks } from '../../lib/callbacks';
++import { SystemLogger } from '../../lib/logger/system';
++import { notifyTodosForRoomChanged } from '../../lib/messaging/todos/notifyTodosChanged';
++
++function invalidateRoomTodos(rid: string): void {
++	void notifyTodosForRoomChanged(rid).catch((err) => SystemLogger.error({ msg: 'Failed to notify personal to-dos of a room change', err }));
++}
++
++callbacks.add(
++	'roomDeleted',
++	(rid) => {
++		invalidateRoomTodos(rid);
++	},
++	callbacks.priority.LOW,
++	'notifyPersonalTodosAfterRoomDelete',
++);
++
++callbacks.add(
++	'afterRoomNameChange',
++	(change) => {
++		invalidateRoomTodos(change.room._id);
++		return change;
++	},
++	callbacks.priority.LOW,
++	'notifyPersonalTodosAfterRoomRename',
++);
+diff --git a/apps/meteor/server/importPackages.ts b/apps/meteor/server/importPackages.ts
+index 67972f6..72f54b7 100644
+--- a/apps/meteor/server/importPackages.ts
++++ b/apps/meteor/server/importPackages.ts
+@@ -81,6 +81,8 @@ import './lib/search/search.internalService';
+ import './lib/search/register';
+ import './lib/search/service';
+ import './hooks/messages/propagateDiscussionMetadata';
++import './hooks/messages/notifyPersonalTodos';
++import './hooks/rooms/notifyPersonalTodos';
+ import './lib/metrics';
+ import './lib/notifications/core';
+ import './lib/messaging/reactions/setReaction';
+diff --git a/apps/meteor/server/lib/callbacks.ts b/apps/meteor/server/lib/callbacks.ts
+index 703e6df..d7bc111 100644
+--- a/apps/meteor/server/lib/callbacks.ts
++++ b/apps/meteor/server/lib/callbacks.ts
+@@ -39,6 +39,7 @@ interface EventLikeCallbackSignatures {
+ 	'afterCreatePrivateGroup': (owner: IUser, room: IRoom) => void;
+ 	'afterDeactivateUser': (user: IUser) => void;
+ 	'afterDeleteMessage': (message: IMessage, params: { room: IRoom; user: IUser }) => void;
++	'roomDeleted': (rid: IRoom['_id']) => void;
+ 	'workspaceLicenseChanged': (license: string) => void;
+ 	'workspaceLicenseRemoved': () => void;
+ 	'afterReadMessages': (room: IRoom, params: { uid: IUser['_id']; lastSeen?: Date; tmid?: IMessage['_id'] }) => void;
+diff --git a/apps/meteor/server/lib/messaging/todos/notifyTodosChanged.ts b/apps/meteor/server/lib/messaging/todos/notifyTodosChanged.ts
+new file mode 100644
+index 0000000..c7f7576
+--- /dev/null
++++ b/apps/meteor/server/lib/messaging/todos/notifyTodosChanged.ts
+@@ -0,0 +1,17 @@
++import { Todos } from '@rocket.chat/models';
++
++import { Notifications } from '../../notifications/core';
++
++export function notifyTodosChanged(userId: string): void {
++	Notifications.notifyUser(userId, 'todos-changed');
++}
++
++export async function notifyTodosForMessageChanged(mid: string): Promise<void> {
++	const owners = await Todos.findOwnerIdsByMessageId(mid);
++	owners.forEach(notifyTodosChanged);
++}
++
++export async function notifyTodosForRoomChanged(rid: string): Promise<void> {
++	const owners = await Todos.findOwnerIdsByRoomId(rid);
++	owners.forEach(notifyTodosChanged);
++}
+diff --git a/apps/meteor/server/lib/messaging/todos/todos.ts b/apps/meteor/server/lib/messaging/todos/todos.ts
+new file mode 100644
+index 0000000..263517d
+--- /dev/null
++++ b/apps/meteor/server/lib/messaging/todos/todos.ts
+@@ -0,0 +1,162 @@
++import { Authorization, ClientSafeError } from '@rocket.chat/core-services';
++import type { IMessage, IRoom, ITodo, IUser, NewTodo, TodoTarget } from '@rocket.chat/core-typings';
++import type { TodoFilters } from '@rocket.chat/model-typings';
++import { Messages, Rooms, Todos } from '@rocket.chat/models';
++import type { Todo, TodoCreateParams, TodoListParams, TodoListResult, TodoMessage, TodoUpdateParams } from '@rocket.chat/rest-typings';
++
++import { notifyTodosChanged } from './notifyTodosChanged';
++import { compareTodosByMessageDate } from '../../../../lib/todos';
++import { roomCoordinator } from '../../rooms/roomCoordinator';
++
++type TodoMessageFields = Pick<IMessage, '_id' | 'rid' | 'msg' | 'u' | 'ts' | 't' | 'private' | '_hidden'>;
++
++const messageProjection = { 'rid': 1, 'msg': 1, 'u._id': 1, 'u.username': 1, 'ts': 1, 't': 1, 'private': 1, '_hidden': 1 } as const;
++const newestFirst = { createdAt: -1, _id: -1 } as const;
++
++export class TodoError extends Error {
++	constructor(
++		readonly status: 400 | 404,
++		message: string,
++	) {
++		super(message);
++	}
++}
++
++function toTodo(todo: Omit<ITodo, '_updatedAt'>, message: TodoMessage | null): Todo {
++	return {
++		_id: todo._id,
++		title: todo.title ?? null,
++		completed: todo.completed,
++		completedAt: todo.completedAt?.toISOString() ?? null,
++		createdAt: todo.createdAt.toISOString(),
++		message,
++	};
++}
++
++function toAvailableMessage(message: TodoMessageFields, roomName: string): TodoMessage {
++	return {
++		_id: message._id,
++		rid: message.rid,
++		roomName,
++		status: 'available',
++		msg: message.t === 'e2e' ? '' : (message.msg ?? ''),
++		u: { _id: message.u._id, username: message.u.username ?? '' },
++		ts: message.ts.toISOString(),
++	};
++}
++
++async function getReadableRoomName(room: IRoom, user: IUser): Promise<string | undefined> {
++	if (!(await Authorization.canReadRoom(room, user))) {
++		return;
++	}
++	return (await roomCoordinator.getRoomName(room.t, room, user._id)) || room._id;
++}
++
++async function hydrateTodos(todos: ITodo[], user: IUser): Promise<Todo[]> {
++	const roomIds = new Set(todos.flatMap(({ rid }) => (rid === undefined ? [] : [rid])));
++	const readableRoomNames = new Map<string, string>();
++	if (roomIds.size) {
++		const rooms = await Rooms.findByIds([...roomIds]).toArray();
++		await Promise.all(
++			rooms.map(async (room) => {
++				const roomName = await getReadableRoomName(room, user);
++				if (roomName) {
++					readableRoomNames.set(room._id, roomName);
++				}
++			}),
++		);
++	}
++
++	const messageIds = todos.flatMap(({ mid, rid }) => (mid !== undefined && readableRoomNames.has(rid) ? [mid] : []));
++	const messages = messageIds.length ? await Messages.findVisibleByIds(messageIds, { projection: messageProjection }).toArray() : [];
++	const messagesById = new Map(messages.map((message) => [message._id, message]));
++
++	return todos.map((todo) => {
++		if (todo.mid === undefined) {
++			return toTodo(todo, null);
++		}
++		const reference = { _id: todo.mid, rid: todo.rid };
++		const roomName = readableRoomNames.get(todo.rid);
++		const message = messagesById.get(todo.mid);
++		if (!roomName || message?.private) {
++			return toTodo(todo, { ...reference, status: 'noAccess', roomName: null });
++		}
++		if (!message || message.rid !== todo.rid || message.t === 'rm') {
++			return toTodo(todo, { ...reference, status: 'deleted', roomName });
++		}
++		return toTodo(todo, toAvailableMessage(message, roomName));
++	});
++}
++
++export async function createTodo(user: IUser, params: TodoCreateParams): Promise<Todo> {
++	let target: TodoTarget;
++	let message: TodoMessage | null = null;
++	if (params.mid !== undefined) {
++		const original = await Messages.findOneById(params.mid, { projection: messageProjection });
++		if (!original || original._hidden || original.t === 'rm') {
++			throw new TodoError(404, 'Todo_message_not_found');
++		}
++		const room = await Rooms.findOneById(original.rid);
++		const roomName = room && (await getReadableRoomName(room, user));
++		if (!roomName || original.private) {
++			throw new ClientSafeError('error-forbidden', 'Todo_message_unreadable');
++		}
++		target = { mid: original._id, rid: original.rid };
++		message = toAvailableMessage(original, roomName);
++	} else {
++		target = { title: params.title.trim() };
++	}
++
++	const todo: NewTodo = { ...target, userId: user._id, completed: false, completedAt: null, createdAt: new Date() };
++	try {
++		const { insertedId } = await Todos.create(todo);
++		notifyTodosChanged(user._id);
++		return toTodo({ ...todo, _id: insertedId }, message);
++	} catch (error) {
++		if (params.mid !== undefined && typeof error === 'object' && error && 'code' in error && error.code === 11000) {
++			throw new TodoError(400, 'Todo_message_already_added');
++		}
++		throw error;
++	}
++}
++
++export async function listTodos(
++	user: IUser,
++	{ rid, status = 'all', sort = 'added', count, offset }: TodoListParams & { count: number; offset: number },
++): Promise<TodoListResult> {
++	const filters: TodoFilters = { ...(rid !== undefined && { rid }), ...(status !== 'all' && { completed: status === 'completed' }) };
++	const allOpen = Todos.countByUserId(user._id, { completed: false });
++	const [todos, total, openCount] = await Promise.all([
++		Todos.findByUserId(user._id, filters, { sort: newestFirst, ...(sort === 'added' && { skip: offset, limit: count }) }).toArray(),
++		!rid && status === 'open' ? allOpen : Todos.countByUserId(user._id, filters),
++		allOpen,
++	]);
++	const hydrated = await hydrateTodos(todos, user);
++	const page =
++		sort === 'messageDate' ? hydrated.sort(compareTodosByMessageDate).slice(offset, count ? offset + count : undefined) : hydrated;
++	return { todos: page, count: page.length, offset, total, openCount };
++}
++
++export async function updateTodo(user: IUser, { todoId, completed, title }: TodoUpdateParams): Promise<Todo> {
++	const todo = await Todos.updateByIdAndUserId(todoId, user._id, {
++		...(title !== undefined && { title: title.trim() }),
++		...(completed !== undefined && { completedAt: completed ? new Date() : null }),
++	});
++	if (!todo) {
++		if (title !== undefined && (await Todos.findOneByIdAndUserId(todoId, user._id))) {
++			throw new TodoError(400, 'Todo_message_title_cannot_be_edited');
++		}
++		throw new TodoError(404, 'Todo_not_found');
++	}
++	notifyTodosChanged(user._id);
++	const [result] = await hydrateTodos([todo], user);
++	return result;
++}
++
++export async function deleteTodo(userId: string, todoId: string): Promise<void> {
++	const { deletedCount } = await Todos.deleteByIdAndUserId(todoId, userId);
++	if (!deletedCount) {
++		throw new TodoError(404, 'Todo_not_found');
++	}
++	notifyTodosChanged(userId);
++}
+diff --git a/apps/meteor/server/lib/rooms/deleteRoom.ts b/apps/meteor/server/lib/rooms/deleteRoom.ts
+index f7ff9ac..5e93e31 100644
+--- a/apps/meteor/server/lib/rooms/deleteRoom.ts
++++ b/apps/meteor/server/lib/rooms/deleteRoom.ts
+@@ -23,6 +23,7 @@ export const deleteRoom = async function (rid: string): Promise<void> {
+ 
+ 	const { deletedCount } = await Rooms.removeById(rid);
+ 	if (deletedCount) {
++		callbacks.runAsync('roomDeleted', rid);
+ 		void notifyOnRoomChangedById(rid, 'removed');
+ 	}
+ };
+diff --git a/apps/meteor/server/models.ts b/apps/meteor/server/models.ts
+index d3d316b..6ac9cec 100644
+--- a/apps/meteor/server/models.ts
++++ b/apps/meteor/server/models.ts
+@@ -68,6 +68,7 @@ import {
+ 	StatisticsRaw,
+ 	SubscriptionsRaw,
+ 	TeamMemberRaw,
++	TodosRaw,
+ 	TeamRaw,
+ 	UploadsRaw,
+ 	UserDataFilesRaw,
+@@ -158,6 +159,7 @@ registerModel('IStatisticsModel', new StatisticsRaw(db));
+ registerModel('ISubscriptionsModel', new SubscriptionsRaw(db, trashCollection as Collection<RocketChatRecordDeleted<ISubscription>>));
+ registerModel('ITeamMemberModel', new TeamMemberRaw(db));
+ registerModel('ITeamModel', new TeamRaw(db));
++registerModel('ITodosModel', new TodosRaw(db));
+ registerModel('IUploadsModel', new UploadsRaw(db));
+ registerModel('IUserDataFilesModel', new UserDataFilesRaw(db));
+ registerModel('IUsersModel', new UsersRaw(db, trashCollection));
+diff --git a/apps/meteor/tests/e2e/e2e-encryption/e2ee-encrypted-channels.spec.ts b/apps/meteor/tests/e2e/e2e-encryption/e2ee-encrypted-channels.spec.ts
+index 1eec26a..d21d35f 100644
+--- a/apps/meteor/tests/e2e/e2e-encryption/e2ee-encrypted-channels.spec.ts
++++ b/apps/meteor/tests/e2e/e2e-encryption/e2ee-encrypted-channels.spec.ts
+@@ -1,10 +1,12 @@
+ import { faker } from '@faker-js/faker';
++import type { TodoListResult } from '@rocket.chat/rest-typings';
+ 
+-import { DEFAULT_USER_CREDENTIALS } from '../config/constants';
++import { BASE_API_URL, DEFAULT_USER_CREDENTIALS } from '../config/constants';
+ import { Users } from '../fixtures/userStates';
+ import { HomeChannel } from '../page-objects';
+ import { ToastMessages } from '../page-objects/fragments';
+ import { CreateE2EEChannel } from '../page-objects/fragments/e2ee';
++import { TodosPage } from '../page-objects/todos';
+ import { deletePrivateRoomsByName } from '../utils';
+ import { preserveSettings } from '../utils/preserveSettings';
+ import { test, expect } from '../utils/test';
+@@ -143,6 +145,34 @@ test.describe('E2EE Encrypted Channels', () => {
+ 		await expect(page.locator('role=menuitem[name="Copy link"]')).toHaveClass(/disabled/);
+ 	});
+ 
++	test('decrypts a saved encrypted message preview in the browser', async ({ page }) => {
++		const channelName = faker.string.uuid();
++		await createE2EEChannel.createAndStore(channelName, createdChannels);
++		const text = 'Remind me to follow up on this encrypted message';
++		await poHomeChannel.content.sendMessage(text);
++		await expect(poHomeChannel.content.lastUserMessageBody).toHaveText(text);
++		const mid = await poHomeChannel.content.lastUserMessage.getAttribute('id');
++		await poHomeChannel.content.openLastMessageMenu();
++		await page.getByRole('menuitem', { name: 'Add to to-dos', exact: true }).click();
++		await expect(poHomeChannel.content.lastUserMessage.getByRole('img', { name: 'In your to-dos' })).toBeVisible();
++
++		const headers = { 'X-User-Id': Users.userE2EE.data._id, 'X-Auth-Token': Users.userE2EE.data.loginToken };
++		const response = await page.request.get(`${BASE_API_URL}/todos.list`, { headers, params: { count: 0 } });
++		await expect(response).toBeOK();
++		const { todos } = (await response.json()) as TodoListResult;
++		const saved = todos.find(({ message }) => message?._id === mid);
++		try {
++			expect(saved).toMatchObject({ message: { msg: '', status: 'available' } });
++			const todosPage = new TodosPage(page);
++			await todosPage.btnNavTodos.click();
++			await expect(todosPage.textInProgress.getByRole('button', { name: text, exact: true })).toBeVisible();
++		} finally {
++			if (saved) {
++				await expect(await page.request.post(`${BASE_API_URL}/todos.delete`, { headers, data: { todoId: saved._id } })).toBeOK();
++			}
++		}
++	});
++
+ 	test('expect create a private channel, encrypt it and send an encrypted message', async ({ page }) => {
+ 		const channelName = faker.string.uuid();
+ 
+diff --git a/apps/meteor/tests/e2e/page-objects/todos.ts b/apps/meteor/tests/e2e/page-objects/todos.ts
+new file mode 100644
+index 0000000..1b6e893
+--- /dev/null
++++ b/apps/meteor/tests/e2e/page-objects/todos.ts
+@@ -0,0 +1,42 @@
++import { RoutedPage } from './routed-page';
++
++export class TodosPage extends RoutedPage {
++	protected readonly route = '/todos';
++
++	get btnNavTodos() {
++		return this.page.getByRole('button', { name: 'To-dos', exact: true });
++	}
++
++	get btnAddTodo() {
++		return this.page.getByRole('main').getByRole('button', { name: 'Add to-do', exact: true });
++	}
++
++	get selectSort() {
++		return this.page.getByRole('combobox', { name: 'Sort', exact: true });
++	}
++
++	get selectFilter() {
++		return this.page.getByRole('combobox', { name: 'Filter', exact: true });
++	}
++
++	get textInProgress() {
++		return this.page.getByRole('region', { name: 'In progress', exact: true });
++	}
++
++	get textCompleted() {
++		return this.page.getByRole('region', { name: 'Completed', exact: true });
++	}
++
++	get textDialog() {
++		return this.page.getByRole('dialog');
++	}
++
++	get inputTitle() {
++		return this.textDialog.getByRole('textbox', { name: 'Title' });
++	}
++
++	async waitForReady() {
++		await this.textInProgress.waitFor();
++		await this.textCompleted.waitFor();
++	}
++}
+diff --git a/apps/meteor/tests/e2e/todos.spec.ts b/apps/meteor/tests/e2e/todos.spec.ts
+new file mode 100644
+index 0000000..0522d28
+--- /dev/null
++++ b/apps/meteor/tests/e2e/todos.spec.ts
+@@ -0,0 +1,258 @@
++import type { APIRequestContext, APIResponse, Locator } from '@playwright/test';
++import { request } from '@playwright/test';
++import type { IRoom } from '@rocket.chat/core-typings';
++import { Random } from '@rocket.chat/random';
++import type { TodoListResult } from '@rocket.chat/rest-typings';
++
++import { BASE_URL } from './config/constants';
++import { createAuxContext } from './fixtures/createAuxContext';
++import { Users } from './fixtures/userStates';
++import { HomeChannel } from './page-objects';
++import { TodosPage } from './page-objects/todos';
++import type { BaseTest } from './utils/test';
++import { expect, test } from './utils/test';
++import { createTestUser } from './utils/user-helpers';
++
++const { user1, user2 } = Users;
++const ownTodoTitles = ['Book the venue', 'Book the venue for March', 'A new to-do from another window'];
++
++type TestRoom = IRoom & { name: string };
++
++test.use({ storageState: user1.state });
++
++async function useApiAs(user: typeof user1): Promise<APIRequestContext> {
++	return request.newContext({
++		baseURL: BASE_URL,
++		extraHTTPHeaders: { 'X-User-Id': user.data._id, 'X-Auth-Token': user.data.loginToken },
++	});
++}
++
++async function postMessage(rid: string, text: string, author: APIRequestContext, tmid?: string): Promise<string> {
++	const response = await author.post('/api/v1/chat.postMessage', { data: { roomId: rid, text, ...(tmid && { tmid }) } });
++	await expect(response).toBeOK();
++	return (await response.json()).message._id;
++}
++
++async function openMessageMenu(message: Locator) {
++	await message.hover();
++	await message.getByRole('button', { name: 'More', exact: true }).click();
++}
++
++test.describe('Personal to-dos', () => {
++	let owner: APIRequestContext;
++	let author: APIRequestContext;
++	let admin: BaseTest['api'];
++	const rooms: TestRoom[] = [];
++
++	test.beforeEach(async ({ api }) => {
++		admin = api;
++		owner = await useApiAs(user1);
++		author = await useApiAs(user2);
++	});
++
++	test.afterEach(async () => {
++		const response = await owner.get('/api/v1/todos.list', { params: { count: 0 } });
++		await expect(response).toBeOK();
++		const { todos } = (await response.json()) as TodoListResult;
++		const createdTodos = todos.filter(({ title, message }) =>
++			title ? ownTodoTitles.includes(title) : rooms.some(({ _id }) => _id === message?.rid),
++		);
++		await Promise.all(
++			createdTodos.map(async ({ _id }) => expect(await owner.post('/api/v1/todos.delete', { data: { todoId: _id } })).toBeOK()),
++		);
++		await Promise.all(
++			rooms
++				.splice(0)
++				.map(async ({ t, _id }) => expect(await admin.post(t === 'p' ? '/groups.delete' : '/channels.delete', { roomId: _id })).toBeOK()),
++		);
++		await Promise.all([owner.dispose(), author.dispose()]);
++	});
++
++	async function createRoom(type = 'c') {
++		const name = `todo-${Random.id().toLowerCase()}`;
++		const result = await admin.post(type === 'p' ? '/groups.create' : '/channels.create', {
++			name,
++			members: [user1.data.username, user2.data.username],
++		});
++		await expect(result).toBeOK();
++		const { group, channel } = await result.json();
++		const room = (group || channel) as TestRoom;
++		rooms.push(room);
++		return room;
++	}
++
++	async function addMessageTodo(mid: string) {
++		await expect(await owner.post('/api/v1/todos.create', { data: { mid } })).toBeOK();
++	}
++
++	test('toggles message menu actions and updates the marker, count, and list across windows', async ({ page, browser }) => {
++		const room = await createRoom();
++		const text = 'Can you post the summary when Berlin wakes up?';
++		await postMessage(room._id, text, author);
++		const home = new HomeChannel(page);
++		await home.gotoChannel(room.name);
++		const message = home.content.getMessageByText(text);
++		const marker = message.getByRole('img', { name: 'In your to-dos' });
++		const todos = new TodosPage(page);
++
++		await openMessageMenu(message);
++		await page.getByRole('menuitem', { name: 'Add to to-dos', exact: true }).click();
++		await expect(marker).toBeVisible();
++		await expect(todos.btnNavTodos).toHaveAccessibleDescription('1 open to-do');
++		await openMessageMenu(message);
++		await expect(page.getByRole('menuitem', { name: 'Remove from to-dos', exact: true })).toBeVisible();
++		await page.keyboard.press('Escape');
++
++		const { page: authorPage } = await createAuxContext(browser, user2);
++		try {
++			const authorHome = new HomeChannel(authorPage);
++			await authorHome.gotoChannel(room.name);
++			const authorMessage = authorHome.content.getMessageByText(text);
++			await openMessageMenu(authorMessage);
++			await expect(authorPage.getByRole('menuitem', { name: 'Add to to-dos', exact: true })).toBeVisible();
++			await authorPage.keyboard.press('Escape');
++			await expect(authorMessage.getByRole('img', { name: 'In your to-dos' })).toHaveCount(0);
++			await expect(new TodosPage(authorPage).btnNavTodos).toHaveAccessibleDescription('0 open to-dos');
++		} finally {
++			await authorPage.context().close();
++		}
++
++		await todos.btnNavTodos.click();
++		await todos.waitForReady();
++		await expect(page).toHaveURL('/todos');
++		await expect(todos.textInProgress.getByText('1', { exact: true })).toBeVisible();
++		await expect(todos.textCompleted.getByText('0', { exact: true })).toBeVisible();
++		const openRow = todos.textInProgress.getByRole('listitem').filter({ hasText: text });
++		await expect(openRow.getByText(user2.data.username, { exact: true })).toBeVisible();
++		await expect(openRow.getByText(room.name, { exact: true })).toBeVisible();
++		await expect(openRow.getByRole('time')).toBeVisible();
++
++		const { page: otherPage } = await createAuxContext(browser, user1, '/todos');
++		try {
++			const otherTodos = new TodosPage(otherPage);
++			await expect(otherTodos.textInProgress.getByRole('button', { name: text })).toBeVisible();
++			await openRow.getByRole('button', { name: 'Mark complete', exact: true }).click();
++			await expect(otherTodos.textCompleted.getByRole('button', { name: text })).toBeVisible({ timeout: 2_000 });
++			await expect(todos.btnNavTodos).toHaveAccessibleDescription('0 open to-dos');
++			await otherTodos.textCompleted.getByRole('button', { name: 'Mark incomplete', exact: true }).click();
++			await expect(openRow).toBeVisible({ timeout: 2_000 });
++			await expect(otherTodos.textInProgress.getByRole('button', { name: text })).toBeVisible();
++			await openRow.getByRole('button', { name: 'Remove', exact: true }).click();
++			await expect(otherTodos.textInProgress.getByRole('button', { name: text })).toHaveCount(0, { timeout: 2_000 });
++
++			await todos.btnAddTodo.click();
++			await todos.inputTitle.fill('A new to-do from another window');
++			await todos.textDialog.getByRole('button', { name: 'Add to-do', exact: true }).click();
++			await expect(otherTodos.textInProgress.getByText('A new to-do from another window')).toBeVisible({ timeout: 2_000 });
++		} finally {
++			await otherPage.context().close();
++		}
++
++		await home.gotoChannel(room.name);
++		await openMessageMenu(message);
++		await page.getByRole('menuitem', { name: 'Add to to-dos', exact: true }).click();
++		await expect(marker).toBeVisible();
++		await openMessageMenu(message);
++		await page.getByRole('menuitem', { name: 'Remove from to-dos', exact: true }).click();
++		await expect(marker).toHaveCount(0);
++	});
++
++	test('validates and edits an own to-do and sorts and filters message to-dos', async ({ page }) => {
++		const engineering = await createRoom();
++		const random = await createRoom();
++		const older = await postMessage(engineering._id, 'Earlier message', author);
++		const newer = await postMessage(random._id, 'Later message', author);
++		await addMessageTodo(newer);
++		await addMessageTodo(older);
++		const todos = new TodosPage(page);
++		await todos.goto();
++
++		await todos.btnAddTodo.click();
++		const submit = todos.textDialog.getByRole('button', { name: 'Add to-do', exact: true });
++		await submit.click();
++		await expect(todos.textDialog.getByText('Enter a title', { exact: true })).toBeVisible();
++		await todos.inputTitle.fill('a'.repeat(201));
++		await submit.click();
++		await expect(todos.textDialog.getByText('Title must be 200 characters or fewer')).toBeVisible();
++		await todos.inputTitle.fill('Book the venue');
++		await submit.click();
++		const own = todos.textInProgress.getByRole('listitem').filter({ hasText: 'Book the venue' });
++		await expect(own).toBeVisible();
++		await own.getByRole('button', { name: 'Edit', exact: true }).click();
++		await todos.inputTitle.fill('Book the venue for March');
++		await todos.textDialog.getByRole('button', { name: 'Save', exact: true }).click();
++		await expect(own).toContainText('Book the venue for March');
++
++		const rows = todos.textInProgress.getByRole('listitem');
++		await expect(rows).toHaveText([/Book the venue for March/, /Earlier message/, /Later message/]);
++		await todos.selectSort.click();
++		await page.getByRole('option', { name: 'Message date', exact: true }).click();
++		await expect(rows).toHaveText([/Later message/, /Earlier message/, /Book the venue for March/]);
++		await todos.selectFilter.click();
++		await page.getByRole('option', { name: engineering.name, exact: true }).click();
++		await expect(rows).toHaveText([/Earlier message/]);
++	});
++
++	test('jumps to thread replies and reflects edits, deletions, and lost room access', async ({ page }) => {
++		const room = await createRoom();
++		const privateRoom = await createRoom('p');
++		const thread = await postMessage(room._id, 'Thread root', author);
++		const reply = await postMessage(room._id, 'Reply to follow up', author, thread);
++		const privateText = 'Text visible only while in the private room';
++		const privateMessage = await postMessage(privateRoom._id, privateText, author);
++		await addMessageTodo(reply);
++		await addMessageTodo(privateMessage);
++		const todos = new TodosPage(page);
++		await todos.goto();
++		await todos.textInProgress.getByRole('button', { name: 'Reply to follow up', exact: true }).click();
++		const home = new HomeChannel(page);
++		await expect(home.content.getThreadMessageById(reply)).toBeVisible();
++		await todos.btnNavTodos.click();
++		await todos.waitForReady();
++
++		const edit = await author.post('/api/v1/chat.update', { data: { roomId: room._id, msgId: reply, text: 'Please post it by 10:00' } });
++		await expect(edit).toBeOK();
++		await expect(todos.textInProgress.getByRole('button', { name: 'Please post it by 10:00', exact: true })).toBeVisible();
++		const changes: APIResponse[] = [
++			await author.post('/api/v1/chat.delete', { data: { roomId: room._id, msgId: reply } }),
++			await admin.post('/groups.kick', { roomId: privateRoom._id, userId: user1.data._id }),
++		];
++		for (const response of changes) {
++			await expect(response).toBeOK();
++		}
++		await expect(todos.textInProgress.getByText('Message deleted', { exact: true })).toBeVisible();
++		await expect(todos.textInProgress.getByText('No access', { exact: true })).toBeVisible();
++		await expect(todos.textInProgress.getByText(privateText, { exact: true })).toHaveCount(0);
++		await expect(todos.textInProgress.getByText(privateRoom.name, { exact: true })).toHaveCount(0);
++		await expect(todos.textInProgress.getByText(user2.data.username, { exact: true })).toHaveCount(0);
++	});
++
++	test('opens a saved direct message at its original position', async ({ page }) => {
++		const partner = await createTestUser(admin);
++		let rid: string | undefined;
++		let todoId: string | undefined;
++		try {
++			const direct = await owner.post('/api/v1/dm.create', { data: { username: partner.data.username } });
++			await expect(direct).toBeOK();
++			rid = (await direct.json()).room.rid as string;
++			const text = 'Direct message to follow up on';
++			const mid = await postMessage(rid, text, owner);
++			const created = await owner.post('/api/v1/todos.create', { data: { mid } });
++			await expect(created).toBeOK();
++			todoId = (await created.json()).todo._id;
++			const todos = new TodosPage(page);
++			await todos.goto();
++			await todos.textInProgress.getByRole('button', { name: text, exact: true }).click();
++			await expect(new HomeChannel(page).content.getMessageById(mid)).toBeVisible();
++			await expect(page).toHaveURL(`/direct/${rid}`);
++		} finally {
++			if (todoId) {
++				await expect(await owner.post('/api/v1/todos.delete', { data: { todoId } })).toBeOK();
++			}
++			if (rid) {
++				await expect(await admin.post('/dm.delete', { roomId: rid })).toBeOK();
++			}
++			await partner.delete();
++		}
++	});
++});
+diff --git a/apps/meteor/tests/end-to-end/api/todos.ts b/apps/meteor/tests/end-to-end/api/todos.ts
+new file mode 100644
+index 0000000..b9dc762
+--- /dev/null
++++ b/apps/meteor/tests/end-to-end/api/todos.ts
+@@ -0,0 +1,242 @@
++import { after, afterEach, before, describe, it } from 'node:test';
++
++import type { Credentials } from '@rocket.chat/api-client';
++import type { IRoom, IUser } from '@rocket.chat/core-typings';
++import { Random } from '@rocket.chat/random';
++import type { Todo, TodoListParams } from '@rocket.chat/rest-typings';
++import { expect } from 'chai';
++
++import { api, credentials, getCredentials, request } from '../../data/api-data';
++import { sendMessage, updateMessage } from '../../data/chat.helper';
++import { createRoom, deleteRoom } from '../../data/rooms.helper';
++import { password } from '../../data/user';
++import type { TestUser } from '../../data/users.helper';
++import { createUser, deleteUser, login } from '../../data/users.helper';
++
++const list = (auth: Credentials, params: TodoListParams = {}) => request.get(api('todos.list')).set(auth).query(params).expect(200);
++const create = (auth: Credentials, params: Record<string, unknown>) => request.post(api('todos.create')).set(auth).send(params);
++const update = (auth: Credentials, params: Record<string, unknown>) => request.post(api('todos.update')).set(auth).send(params);
++const remove = (auth: Credentials, todoId: string) => request.post(api('todos.delete')).set(auth).send({ todoId });
++
++async function postMessage(rid: string, msg: string, auth: Credentials): Promise<string> {
++	const { body } = await sendMessage({ message: { rid, msg }, requestCredentials: auth }).expect(200);
++	return body.message._id;
++}
++
++describe('Personal to-dos REST API', () => {
++	let maria: TestUser<IUser>;
++	let kenji: TestUser<IUser>;
++	let mariaAuth: Credentials;
++	let kenjiAuth: Credentials;
++	let engineering: IRoom;
++	let random: IRoom;
++	const privateRooms: IRoom[] = [];
++	const adminTodos: string[] = [];
++
++	before((_t, done) => getCredentials(done));
++	before(async () => {
++		maria = await createUser();
++		kenji = await createUser();
++		[mariaAuth, kenjiAuth] = await Promise.all([login(maria.username, password), login(kenji.username, password)]);
++		const members = [maria.username, kenji.username];
++		const { body: first } = await createRoom({ name: `todos-engineering-${Random.id()}`, type: 'c', members });
++		const { body: second } = await createRoom({ name: `todos-random-${Random.id()}`, type: 'c', members });
++		engineering = first.channel;
++		random = second.channel;
++	});
++
++	afterEach(async () => {
++		for (const auth of [mariaAuth, kenjiAuth]) {
++			if (auth) {
++				const { body } = await list(auth, { count: 0 });
++				await Promise.all((body.todos as Todo[]).map(({ _id }) => remove(auth, _id).expect(200)));
++			}
++		}
++		await Promise.all(adminTodos.splice(0).map((id) => remove(credentials, id).expect(200)));
++	});
++
++	after(async () => {
++		await Promise.all([
++			...privateRooms.map(({ _id }) => request.post(api('groups.delete')).set(kenjiAuth).send({ roomId: _id }).expect(200)),
++			...[engineering, random].filter(Boolean).map((room) => deleteRoom({ type: 'c', roomId: room._id })),
++		]);
++		await Promise.all([maria, kenji].filter(Boolean).map((user) => deleteUser(user)));
++	});
++
++	async function privateRoom(members: string[]) {
++		const { body } = await createRoom({ name: `todos-leads-${Random.id()}`, type: 'p', credentials: kenjiAuth, members });
++		privateRooms.push(body.group);
++		return body.group as IRoom;
++	}
++
++	it('requires authentication on all routes', async () => {
++		await request.get(api('todos.list')).expect(401);
++		await request.post(api('todos.create')).send({ title: 'Private to-do' }).expect(401);
++		await request.post(api('todos.update')).send({ todoId: Random.id(), completed: true }).expect(401);
++		await request.post(api('todos.delete')).send({ todoId: Random.id() }).expect(401);
++	});
++
++	it('creates, renames, completes, reopens, and deletes an own to-do', async () => {
++		const { body } = await create(mariaAuth, { title: '  Book the venue  ' }).expect(200);
++		const { todo } = body;
++		expect(todo).to.deep.equal({
++			_id: todo._id,
++			title: 'Book the venue',
++			completed: false,
++			completedAt: null,
++			createdAt: todo.createdAt,
++			message: null,
++		});
++		expect(new Date(todo.createdAt).toISOString()).to.equal(todo.createdAt);
++		await update(mariaAuth, { todoId: todo._id, title: '' }).expect(400);
++		await update(mariaAuth, { todoId: todo._id, title: '📎'.repeat(201) }).expect(400);
++
++		const { body: updated } = await update(mariaAuth, { todoId: todo._id, completed: true, title: '$Venue booked' }).expect(200);
++		expect(updated.todo).to.deep.equal({ ...todo, completed: true, completedAt: updated.todo.completedAt, title: '$Venue booked' });
++		expect(new Date(updated.todo.completedAt).toISOString()).to.equal(updated.todo.completedAt);
++		const { body: doneAgain } = await update(mariaAuth, { todoId: todo._id, completed: true }).expect(200);
++		expect(doneAgain.todo.completedAt).to.equal(updated.todo.completedAt);
++		const { body: reopened } = await update(mariaAuth, { todoId: todo._id, completed: false }).expect(200);
++		expect(reopened.todo).to.deep.equal({ ...updated.todo, completed: false, completedAt: null });
++
++		const { body: deleted } = await remove(mariaAuth, todo._id).expect(200);
++		expect(deleted).to.deep.equal({ success: true });
++		const { body: remaining } = await list(mariaAuth);
++		expect(remaining).to.deep.equal({ todos: [], count: 0, offset: 0, total: 0, openCount: 0, success: true });
++	});
++
++	it('paginates filtered to-dos and sorts all matches before paging', async () => {
++		const first = await postMessage(engineering._id, 'Earlier engineering message', kenjiAuth);
++		const second = await postMessage(random._id, 'Later random message', kenjiAuth);
++		const third = await postMessage(engineering._id, 'Latest engineering message', kenjiAuth);
++		const { body: firstTodo } = await create(mariaAuth, { mid: second }).expect(200);
++		const { body: secondTodo } = await create(mariaAuth, { mid: first }).expect(200);
++		const { body: thirdTodo } = await create(mariaAuth, { mid: third }).expect(200);
++		const { body: own } = await create(mariaAuth, { title: 'Another open to-do' }).expect(200);
++		const { body: done } = await create(mariaAuth, { title: 'Already completed' }).expect(200);
++		await update(mariaAuth, { todoId: done.todo._id, completed: true }).expect(200);
++
++		const { body: byAdded } = await list(mariaAuth, { status: 'open' });
++		expect(byAdded.todos.map(({ _id }: Todo) => _id)).to.deep.equal([
++			own.todo._id,
++			thirdTodo.todo._id,
++			secondTodo.todo._id,
++			firstTodo.todo._id,
++		]);
++		const { body: byMessageDate } = await list(mariaAuth, { status: 'open', sort: 'messageDate', count: 2, offset: 1 });
++		expect(byMessageDate).to.deep.equal({
++			todos: [firstTodo.todo, secondTodo.todo],
++			count: 2,
++			offset: 1,
++			total: 4,
++			openCount: 4,
++			success: true,
++		});
++		const { body: byRoom } = await list(mariaAuth, { status: 'open', rid: engineering._id, count: 1 });
++		expect(byRoom).to.deep.equal({ todos: [thirdTodo.todo], count: 1, offset: 0, total: 2, openCount: 4, success: true });
++		const { body: outOfRange } = await list(mariaAuth, { status: 'open', rid: engineering._id, count: 1, offset: 7 });
++		expect(outOfRange).to.deep.equal({ todos: [], count: 0, offset: 7, total: 2, openCount: 4, success: true });
++		const { body: completed } = await list(mariaAuth, { status: 'completed' });
++		expect(completed).to.include({ count: 1, total: 1, openCount: 4 });
++		expect(completed.todos[0]._id).to.equal(done.todo._id);
++	});
++
++	it('returns current text, keeps deleted to-dos, and redacts content after loss of room access', async () => {
++		const leadRoom = await privateRoom([maria.username]);
++		const sharedMid = await postMessage(leadRoom._id, 'Original text', kenjiAuth);
++		const removedMid = await postMessage(engineering._id, 'Will be deleted', kenjiAuth);
++		const { body: shared } = await create(mariaAuth, { mid: sharedMid }).expect(200);
++		const { body: removed } = await create(mariaAuth, { mid: removedMid }).expect(200);
++		expect(shared.todo.title).to.be.null;
++		expect(shared.todo.message).to.deep.equal({
++			_id: sharedMid,
++			rid: leadRoom._id,
++			roomName: leadRoom.name,
++			status: 'available',
++			msg: 'Original text',
++			u: { _id: kenji._id, username: kenji.username },
++			ts: shared.todo.message.ts,
++		});
++		await updateMessage({ msgId: sharedMid, roomId: leadRoom._id, updatedMessage: 'Edited text', requestCredentials: kenjiAuth }).expect(
++			200,
++		);
++		const { body: edited } = await list(mariaAuth, { rid: leadRoom._id });
++		expect(edited.todos[0].message).to.deep.equal({ ...shared.todo.message, msg: 'Edited text' });
++
++		await request.post(api('chat.delete')).set(kenjiAuth).send({ roomId: engineering._id, msgId: removedMid }).expect(200);
++		await request.post(api('groups.kick')).set(kenjiAuth).send({ roomId: leadRoom._id, userId: maria._id }).expect(200);
++		const { body: afterLoss } = await list(mariaAuth);
++		expect(afterLoss.todos).to.deep.equal([
++			{ ...removed.todo, message: { _id: removedMid, rid: engineering._id, roomName: engineering.name, status: 'deleted' } },
++			{ ...shared.todo, message: { _id: sharedMid, rid: leadRoom._id, roomName: null, status: 'noAccess' } },
++		]);
++		expect(afterLoss.openCount).to.equal(2);
++		const { body: updated } = await update(mariaAuth, { todoId: shared.todo._id, completed: true }).expect(200);
++		expect(updated.todo.message).to.deep.equal(afterLoss.todos[1].message);
++	});
++
++	it('allows each user to add a message once and keeps all operations isolated from other users and administrators', async () => {
++		const mid = await postMessage(engineering._id, 'Shared message, private to-dos', kenjiAuth);
++		const attempts = await Promise.all([create(mariaAuth, { mid }), create(mariaAuth, { mid })]);
++		expect(attempts.map(({ status }) => status).sort()).to.deep.equal([200, 400]);
++		const privateId = attempts.find(({ status }) => status === 200)?.body.todo._id;
++		const { body: mariaList } = await list(mariaAuth, { rid: engineering._id });
++		expect(mariaList).to.include({ count: 1, openCount: 1 });
++
++		for (const auth of [kenjiAuth, credentials]) {
++			await update(auth, { todoId: privateId, completed: true }).expect(404);
++			await remove(auth, privateId).expect(404);
++			const { body: empty } = await list(auth, { rid: engineering._id });
++			expect(empty.todos).to.deep.equal([]);
++			const { body: own } = await create(auth, { mid }).expect(200);
++			if (auth === credentials) {
++				adminTodos.push(own.todo._id);
++			}
++			expect(own.todo._id).not.to.equal(privateId);
++			const { body: filtered } = await list(auth, { rid: engineering._id });
++			expect(filtered.todos).to.deep.equal([own.todo]);
++			expect(filtered.openCount).to.equal(empty.openCount + 1);
++		}
++		const { body: unchanged } = await list(mariaAuth, { rid: engineering._id });
++		expect(unchanged).to.deep.equal(mariaList);
++	});
++
++	it('keeps the to-do after its room is deleted', async () => {
++		const room = await privateRoom([maria.username]);
++		const mid = await postMessage(room._id, 'Save before the room goes away', kenjiAuth);
++		const { body } = await create(mariaAuth, { mid }).expect(200);
++		await request.post(api('groups.delete')).set(kenjiAuth).send({ roomId: room._id }).expect(200);
++		privateRooms.pop();
++
++		const { body: filtered } = await list(mariaAuth, { rid: room._id });
++		expect(filtered).to.deep.equal({
++			todos: [{ ...body.todo, message: { _id: mid, rid: room._id, roomName: null, status: 'noAccess' } }],
++			count: 1,
++			offset: 0,
++			total: 1,
++			openCount: 1,
++			success: true,
++		});
++	});
++
++	it('rejects invalid parameters, absent resources, and unreadable messages', async () => {
++		const mid = await postMessage(engineering._id, 'Can save this message', kenjiAuth);
++		for (const params of [{}, { mid, title: 'Both' }, { title: '' }, { title: '  ' }, { title: 'x'.repeat(201) }, { ownerId: kenji._id }]) {
++			await create(mariaAuth, params).expect(400);
++		}
++		await request.get(api('todos.list')).set(mariaAuth).query({ status: 'other' }).expect(400);
++		await request.get(api('todos.list')).set(mariaAuth).query({ offset: -1 }).expect(400);
++		await create(mariaAuth, { mid: Random.id() }).expect(404);
++		await update(mariaAuth, { todoId: Random.id(), completed: true }).expect(404);
++		await remove(mariaAuth, Random.id()).expect(404);
++		const { body } = await create(mariaAuth, { mid }).expect(200);
++		await update(mariaAuth, { todoId: body.todo._id }).expect(400);
++		await update(mariaAuth, { todoId: body.todo._id, completed: true, title: 'Cannot rename this' }).expect(400);
++		const { body: unchanged } = await list(mariaAuth);
++		expect(unchanged.todos).to.deep.equal([body.todo]);
++
++		const leadRoom = await privateRoom([]);
++		const secretMid = await postMessage(leadRoom._id, 'Unshared text', kenjiAuth);
++		await create(mariaAuth, { mid: secretMid }).expect(403);
++	});
++});
+diff --git a/packages/core-typings/src/ITodo.ts b/packages/core-typings/src/ITodo.ts
+new file mode 100644
+index 0000000..cf6b59d
+--- /dev/null
++++ b/packages/core-typings/src/ITodo.ts
+@@ -0,0 +1,12 @@
++import type { IRocketChatRecord } from './IRocketChatRecord';
++
++export type TodoTarget = { title: string; mid?: never; rid?: never } | { title?: never; mid: string; rid: string };
++
++export type NewTodo = TodoTarget & {
++	userId: string;
++	completed: boolean;
++	completedAt: Date | null;
++	createdAt: Date;
++};
++
++export type ITodo = IRocketChatRecord & NewTodo;
+diff --git a/packages/core-typings/src/index.ts b/packages/core-typings/src/index.ts
+index 31c1aff..71b0240 100644
+--- a/packages/core-typings/src/index.ts
++++ b/packages/core-typings/src/index.ts
+@@ -7,6 +7,7 @@ export type * from './federation';
+ export * from './ISetting';
+ export * from './ISubscription';
+ export * from './ITeam';
++export type * from './ITodo';
+ export type * from './RoomType';
+ export type * from './IInvite';
+ export type * from './IRocketChatRecord';
+diff --git a/packages/ddp-client/src/types/streams.ts b/packages/ddp-client/src/types/streams.ts
+index 2e4246d..7914d3b 100644
+--- a/packages/ddp-client/src/types/streams.ts
++++ b/packages/ddp-client/src/types/streams.ts
+@@ -95,6 +95,7 @@ export interface StreamerEvents {
+ 	];
+ 
+ 	'notify-user': [
++		{ key: `${string}/todos-changed`; args: [] },
+ 		{ key: `${string}/rooms-changed`; args: ['inserted' | 'updated' | 'removed' | 'changed', IRoom] },
+ 		{
+ 			key: `${string}/subscriptions-changed`;
+diff --git a/packages/i18n/src/locales/en.i18n.json b/packages/i18n/src/locales/en.i18n.json
+index daf75ae..27de019 100644
+--- a/packages/i18n/src/locales/en.i18n.json
++++ b/packages/i18n/src/locales/en.i18n.json
+@@ -591,7 +591,9 @@
+   "Add_Sender_To_ReplyTo": "Add sender to Reply-To",
+   "Add_Server": "Add server",
+   "Add_them": "Add them",
++  "Add_to_do": "Add to-do",
+   "Add_to_room": "Add to room",
++  "Add_to_to_dos": "Add to to-dos",
+   "Add_topic": "Add topic",
+   "Add_URL": "Add URL",
+   "Add_User": "Add user",
+@@ -4339,7 +4341,9 @@
+   "Mark_all_as_read": "`{{shortcut}}` - Mark all messages (in all channels) as read",
+   "Mark_as_read": "Mark as read",
+   "Mark_as_unread": "Mark as unread",
++  "Mark_complete": "Mark complete",
+   "Mark_email_as_verified": "Mark email as verified",
++  "Mark_incomplete": "Mark incomplete",
+   "Mark_read": "Mark read",
+   "Mark_unread": "Mark unread",
+   "Markdown_Headers": "Allow markdown headers in messages",
+@@ -5759,6 +5763,7 @@
+   "Remove_from_room": "Remove from room",
+   "Remove_from_spotlight": "Remove from spotlight",
+   "Remove_from_team": "Remove from team",
++  "Remove_from_to_dos": "Remove from to-dos",
+   "Remove_last_admin": "Removing last admin",
+   "Remove_last_character": "Remove last character",
+   "Remove_license": "Remove license",
+@@ -6975,11 +6980,29 @@
+   "Title_offline": "Title offline",
+   "To": "To",
+   "To_additional_emails": "To additional emails",
++  "To_dos": "To-dos",
+   "To_install_RocketChat_Livechat_in_your_website_copy_paste_this_code_above_the_last_body_tag_on_your_site": "To install Rocket.Chat livechat in your website, copy & paste this code above the last <bold>{{bodyTag}}</bold> tag on your site.",
+   "To_prevent_seeing_this_message_again_allow_popups_from_workspace_URL": "To prevent seeing this message again, make sure your browser settings allow pop-ups to be opened from the workspace URL: ",
+   "to_see_more_details_on_how_to_integrate": "to see more details on how to integrate.",
+   "To_users": "To users",
+   "Today": "Today",
++  "Todo_date_added": "Date added",
++  "Todo_edit": "Edit to-do",
++  "Todo_list_load_failed": "Could not load to-dos",
++  "Todo_message_already_added": "This message is already in your to-dos",
++  "Todo_message_date": "Message date",
++  "Todo_message_deleted": "Message deleted",
++  "Todo_message_marker": "In your to-dos",
++  "Todo_message_not_found": "Message not found",
++  "Todo_message_title_cannot_be_edited": "Only personal to-dos without a message can be renamed",
++  "Todo_message_unreadable": "You cannot read this message",
++  "Todo_no_access": "No access",
++  "Todo_not_found": "To-do not found",
++  "Todo_open_count_one": "{{count}} open to-do",
++  "Todo_open_count_other": "{{count}} open to-dos",
++  "Todo_section_empty": "No to-dos",
++  "Todo_title_required": "Enter a title",
++  "Todo_title_too_long": "Title must be {{max}} characters or fewer",
+   "Toggle_original_translated": "Toggle original/translated",
+   "toggle-room-e2e-encryption": "Toggle room E2E encryption",
+   "toggle-room-e2e-encryption_description": "Permission to toggle e2e encryption room",
+diff --git a/packages/model-typings/src/index.ts b/packages/model-typings/src/index.ts
+index 9f73d6b..7d19db4 100644
+--- a/packages/model-typings/src/index.ts
++++ b/packages/model-typings/src/index.ts
+@@ -57,6 +57,7 @@ export type * from './models/ISettingsModel';
+ export type * from './models/ISmarshHistoryModel';
+ export type * from './models/IStatisticsModel';
+ export type * from './models/ISubscriptionsModel';
++export type * from './models/ITodosModel';
+ export type * from './models/ITeamMemberModel';
+ export type * from './models/ITeamModel';
+ export type * from './models/IUploadsModel';
+diff --git a/packages/model-typings/src/models/ITodosModel.ts b/packages/model-typings/src/models/ITodosModel.ts
+new file mode 100644
+index 0000000..767021f
+--- /dev/null
++++ b/packages/model-typings/src/models/ITodosModel.ts
+@@ -0,0 +1,23 @@
++import type { ITodo, NewTodo } from '@rocket.chat/core-typings';
++import type { DeleteResult, Document, FindCursor, InsertOneResult } from 'mongodb';
++
++import type { IBaseModel } from './IBaseModel';
++import type { DocumentWithProjection, FindOptionsWithProjection } from '../types/DocumentWithProjection';
++
++export type TodoFilters = { completed?: boolean; rid?: string };
++export type TodoChanges = { title?: string; completedAt?: Date | null };
++
++export interface ITodosModel extends IBaseModel<ITodo> {
++	create(todo: NewTodo): Promise<InsertOneResult<ITodo>>;
++	findByUserId<T extends Document = ITodo, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
++		userId: string,
++		filters: TodoFilters,
++		options?: O,
++	): FindCursor<DocumentWithProjection<T, O>>;
++	countByUserId(userId: string, filters: TodoFilters): Promise<number>;
++	findOneByIdAndUserId(todoId: string, userId: string): Promise<ITodo | null>;
++	findOwnerIdsByMessageId(mid: string): Promise<string[]>;
++	findOwnerIdsByRoomId(rid: string): Promise<string[]>;
++	updateByIdAndUserId(todoId: string, userId: string, changes: TodoChanges): Promise<ITodo | null>;
++	deleteByIdAndUserId(todoId: string, userId: string): Promise<DeleteResult>;
++}
+diff --git a/packages/models/src/modelClasses.ts b/packages/models/src/modelClasses.ts
+index 28f5e6c..f4a710b 100644
+--- a/packages/models/src/modelClasses.ts
++++ b/packages/models/src/modelClasses.ts
+@@ -60,6 +60,7 @@ export * from './models/Statistics';
+ export * from './models/Subscriptions';
+ export * from './models/Team';
+ export * from './models/TeamMember';
++export * from './models/Todos';
+ export * from './models/Uploads';
+ export * from './models/UserDataFiles';
+ export * from './models/Users';
+diff --git a/packages/models/src/models/Todos.ts b/packages/models/src/models/Todos.ts
+new file mode 100644
+index 0000000..2ac80bb
+--- /dev/null
++++ b/packages/models/src/models/Todos.ts
+@@ -0,0 +1,73 @@
++import type { ITodo, NewTodo } from '@rocket.chat/core-typings';
++import type { DocumentWithProjection, FindOptionsWithProjection, ITodosModel, TodoChanges, TodoFilters } from '@rocket.chat/model-typings';
++import type { Db, Document, FindCursor, IndexDescription } from 'mongodb';
++
++import { BaseRaw } from './BaseRaw';
++
++export class TodosRaw extends BaseRaw<ITodo> implements ITodosModel {
++	constructor(db: Db) {
++		super(db, 'todo');
++	}
++
++	protected override modelIndexes(): IndexDescription[] {
++		return [
++			{ key: { userId: 1, mid: 1 }, unique: true, partialFilterExpression: { mid: { $exists: true } } },
++			{ key: { mid: 1 }, sparse: true },
++			{ key: { rid: 1, userId: 1, createdAt: -1, _id: -1 }, partialFilterExpression: { rid: { $exists: true } } },
++			{ key: { userId: 1, createdAt: -1, _id: -1 } },
++			{ key: { userId: 1, completed: 1, createdAt: -1, _id: -1 } },
++		];
++	}
++
++	create(todo: NewTodo) {
++		return this.insertOne(todo);
++	}
++
++	findByUserId<T extends Document = ITodo, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
++		userId: string,
++		filters: TodoFilters,
++		options?: O,
++	): FindCursor<DocumentWithProjection<T, O>> {
++		return this.find<T, O>({ userId, ...filters }, options);
++	}
++
++	countByUserId(userId: string, filters: TodoFilters): Promise<number> {
++		return this.countDocuments({ userId, ...filters });
++	}
++
++	findOneByIdAndUserId(todoId: string, userId: string): Promise<ITodo | null> {
++		return this.findOne({ _id: todoId, userId });
++	}
++
++	async findOwnerIdsByMessageId(mid: string): Promise<string[]> {
++		const todos = await this.find({ mid }, { projection: { _id: 0, userId: 1 } }).toArray();
++		return todos.map(({ userId }) => userId);
++	}
++
++	async findOwnerIdsByRoomId(rid: string): Promise<string[]> {
++		const todos = await this.find({ rid }, { projection: { _id: 0, userId: 1 } }).toArray();
++		return [...new Set(todos.map(({ userId }) => userId))];
++	}
++
++	updateByIdAndUserId(todoId: string, userId: string, { title, completedAt }: TodoChanges): Promise<ITodo | null> {
++		return this.findOneAndUpdate(
++			{ _id: todoId, userId, ...(title !== undefined && { mid: { $exists: false } }) },
++			[
++				{
++					$set: {
++						...(title !== undefined && { title: { $literal: title } }),
++						...(completedAt !== undefined && {
++							completed: completedAt !== null,
++							completedAt: completedAt ? { $ifNull: ['$completedAt', completedAt] } : null,
++						}),
++					},
++				},
++			],
++			{ returnDocument: 'after' },
++		);
++	}
++
++	deleteByIdAndUserId(todoId: string, userId: string) {
++		return this.deleteOne({ _id: todoId, userId });
++	}
++}
+diff --git a/packages/models/src/proxies.ts b/packages/models/src/proxies.ts
+index bbc68e8..ff12884 100644
+--- a/packages/models/src/proxies.ts
++++ b/packages/models/src/proxies.ts
+@@ -56,6 +56,7 @@ import type {
+ 	ISmarshHistoryModel,
+ 	IStatisticsModel,
+ 	ISubscriptionsModel,
++	ITodosModel,
+ 	ITeamMemberModel,
+ 	ITeamModel,
+ 	IUploadsModel,
+@@ -151,6 +152,7 @@ export const Settings = proxify<ISettingsModel>('ISettingsModel');
+ export const SmarshHistory = proxify<ISmarshHistoryModel>('ISmarshHistoryModel');
+ export const Statistics = proxify<IStatisticsModel>('IStatisticsModel');
+ export const Subscriptions = proxify<ISubscriptionsModel>('ISubscriptionsModel');
++export const Todos = proxify<ITodosModel>('ITodosModel');
+ export const TeamMember = proxify<ITeamMemberModel>('ITeamMemberModel');
+ export const Team = proxify<ITeamModel>('ITeamModel');
+ export const Users = proxify<IUsersModel>('IUsersModel');
+diff --git a/packages/rest-typings/src/index.ts b/packages/rest-typings/src/index.ts
+index fc0c374..0f3bab6 100644
+--- a/packages/rest-typings/src/index.ts
++++ b/packages/rest-typings/src/index.ts
+@@ -44,6 +44,7 @@ import type { SetupWizardEndpoints } from './v1/setupWizard';
+ import type { StatisticsEndpoints } from './v1/statistics';
+ import type { SubscriptionsEndpoints } from './v1/subscriptionsEndpoints';
+ import type { TeamsEndpoints } from './v1/teams';
++import type { TodosEndpoints } from './v1/todos';
+ import type { TwoFactorChallengesEndpoints } from './v1/twoFactorChallenges';
+ import type { UsersEndpoints } from './v1/users';
+ import type { VideoConferenceEndpoints } from './v1/videoConference';
+@@ -71,6 +72,7 @@ export interface Endpoints
+ 		PushEndpoints,
+ 		RolesEndpoints,
+ 		TeamsEndpoints,
++		TodosEndpoints,
+ 		SettingsEndpoints,
+ 		SetupWizardEndpoints,
+ 		UsersEndpoints,
+@@ -217,6 +219,7 @@ export type * from './v1/presence';
+ export * from './v1/roles';
+ export * from './v1/settings';
+ export * from './v1/teams';
++export * from './v1/todos';
+ export * from './v1/videoConference';
+ export * from './v1/assets';
+ export * from './v1/aiSearch';
+diff --git a/packages/rest-typings/src/v1/todos.ts b/packages/rest-typings/src/v1/todos.ts
+new file mode 100644
+index 0000000..7ffd5d0
+--- /dev/null
++++ b/packages/rest-typings/src/v1/todos.ts
+@@ -0,0 +1,76 @@
++import { ajv, ajvQuery } from './Ajv';
++import { paginationQueryProperties } from './pagination';
++import type { PaginatedResult } from '../helpers/PaginatedResult';
++
++export const TODO_TITLE_MAX_LENGTH = 200;
++
++export type TodoMessage = { _id: string; rid: string } & (
++	| { status: 'available'; roomName: string; msg: string; u: { _id: string; username: string }; ts: string }
++	| { status: 'deleted'; roomName: string }
++	| { status: 'noAccess'; roomName: null }
++);
++
++export type Todo = {
++	_id: string;
++	title: string | null;
++	completed: boolean;
++	completedAt: string | null;
++	createdAt: string;
++	message: TodoMessage | null;
++};
++
++export type TodoSort = 'added' | 'messageDate';
++export type TodoListParams = {
++	status?: 'open' | 'completed' | 'all';
++	rid?: string;
++	sort?: TodoSort;
++	count?: number;
++	offset?: number;
++};
++export type TodoCreateParams = { mid: string; title?: never } | { title: string; mid?: never };
++export type TodoUpdateParams = { todoId: string; completed?: boolean; title?: string };
++export type TodoDeleteParams = { todoId: string };
++export type TodoListResult = PaginatedResult<{ todos: Todo[]; openCount: number }>;
++
++const id = { type: 'string', minLength: 1 };
++const title = { type: 'string', minLength: 1, maxLength: TODO_TITLE_MAX_LENGTH, isNotEmpty: true };
++
++export const isTodoCreateParams = ajv.compile<TodoCreateParams>({
++	type: 'object',
++	properties: { mid: id, title },
++	oneOf: [{ required: ['mid'] }, { required: ['title'] }],
++	additionalProperties: false,
++});
++
++export const isTodoListParams = ajvQuery.compile<TodoListParams>({
++	type: 'object',
++	properties: {
++		status: { type: 'string', enum: ['open', 'completed', 'all'] },
++		rid: id,
++		sort: { type: 'string', enum: ['added', 'messageDate'] },
++		...paginationQueryProperties,
++	},
++	additionalProperties: false,
++});
++
++export const isTodoUpdateParams = ajv.compile<TodoUpdateParams>({
++	type: 'object',
++	properties: { todoId: id, completed: { type: 'boolean' }, title },
++	required: ['todoId'],
++	anyOf: [{ required: ['completed'] }, { required: ['title'] }],
++	additionalProperties: false,
++});
++
++export const isTodoDeleteParams = ajv.compile<TodoDeleteParams>({
++	type: 'object',
++	properties: { todoId: id },
++	required: ['todoId'],
++	additionalProperties: false,
++});
++
++export type TodosEndpoints = {
++	'/v1/todos.create': { POST: (params: TodoCreateParams) => { todo: Todo } };
++	'/v1/todos.list': { GET: (params: TodoListParams) => TodoListResult };
++	'/v1/todos.update': { POST: (params: TodoUpdateParams) => { todo: Todo } };
++	'/v1/todos.delete': { POST: (params: TodoDeleteParams) => void };
++};
+diff --git a/packages/streamer/src/notifications.module.spec.ts b/packages/streamer/src/notifications.module.spec.ts
+index beb0347..53601e2 100644
+--- a/packages/streamer/src/notifications.module.spec.ts
++++ b/packages/streamer/src/notifications.module.spec.ts
+@@ -63,6 +63,15 @@ describe('NotificationsModule', () => {
+ 		jest.restoreAllMocks();
+ 	});
+ 
++	it('should only allow the owner to read their to-do notifications', async () => {
++		const stream = notifications.streamUser as unknown as Streamer<'notify-user'>;
++		const canReadTodos = (userId: string | null) =>
++			stream.isReadAllowed({ userId } as Parameters<typeof stream.isReadAllowed>[0], 'owner/todos-changed', []);
++		expect(await canReadTodos('owner')).toBe(true);
++		expect(await canReadTodos('other')).toBe(false);
++		expect(await canReadTodos(null)).toBe(false);
++	});
++
+ 	describe('notify-user allowWrite', () => {
+ 		// `isWriteAllowed` is public on the concrete Streamer class but not on the IStreamer
+ 		// interface that `streamUser` is typed as, so cast to reach it.
+@@ -78,11 +87,13 @@ describe('NotificationsModule', () => {
+ 			findByRoomIdAndNotUserId.mockReset();
+ 		});
+ 
+-		['force_logout', 'notification', 'message', 'uiInteraction', 'subscriptions-changed', 'webdav', 'banners'].forEach((event) => {
+-			it(`should deny a logged-in client writing "${event}" to another user's stream`, async () => {
+-				expect(await writeAllowed(`victim/${event}`, { foo: 'bar' })).toBe(false);
+-			});
+-		});
++		['force_logout', 'notification', 'message', 'uiInteraction', 'subscriptions-changed', 'todos-changed', 'webdav', 'banners'].forEach(
++			(event) => {
++				it(`should deny a logged-in client writing "${event}" to another user's stream`, async () => {
++					expect(await writeAllowed(`victim/${event}`, { foo: 'bar' })).toBe(false);
++				});
++			},
++		);
+ 
+ 		it("should deny writes even to the client's own stream", async () => {
+ 			expect(await writeAllowed(`userId/force_logout`, undefined)).toBe(false);
