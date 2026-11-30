@@ -17,7 +17,7 @@ the agents’ work and the scores from all 18 recorded runs.
 | Find SQLGlot bugs | Regression tests for three SQL optimizer modules | Each test runs on the original library and against individual planted bugs |
 | Build a Rocket.Chat feature | A patch adding private to-dos | 41 acceptance checks exercise each build, and two judges review the patches |
 
-[Read the benchmark reports](https://storage.googleapis.com/istranin-dev-media/blog/claude-code-vs-codex/reports/index.html) · [Watch the episode](https://youtu.be/xJatYl4IjQo)
+[Read the benchmark reports](https://storage.googleapis.com/istranin-dev-media/blog/claude-code-vs-codex/reports/index.html) · [Watch the episode](https://youtu.be/J7sgh_Qyobk)
 
 ## Requirements
 
