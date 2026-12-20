@@ -1,38 +1,65 @@
 [![istranin.dev](../.github/assets/wordmark.svg)](https://istranin.dev/)
 
-# Prompt Engineering for Coding Agents
+# Prompt Engineering for Coding Agents in 5 Practical Steps
 
-Companion to *Prompt Engineering for Coding Agents* by [Artem Istranin](https://istranin.dev/).
+> **Companion article:**
+> [Prompt Engineering for Coding Agents in 5 Practical Steps](https://istranin.dev/blog/prompt-engineering-for-coding-agents/)
+> by Artem Istranin on [istranin.dev](https://istranin.dev/).
 
 ## Overview
 
-Start with a FastAPI changelog that lets anyone write. Replay two recorded changes to
-the same application. One prompt asks for API keys. The other points to a specification
-that explains who can publish a release and how to withdraw access.
+Ask the same coding agent to protect a FastAPI changelog twice. First, describe the task
+in a short prompt. Then give the agent a specification. Can you tell who published a
+release? Can you revoke one person's access without restarting the service?
 
-You can inspect both results without a model, an account or a real API key.
-Use disposable local data only. The starting app has no authentication.
+[Read the specification](prompts/SPEC.md) · [Watch the episode](https://youtu.be/f_mHBLlAqlo)
 
 ## Requirements
 
 - Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/), Git and a POSIX shell.
+- A coding agent for your own runs. You can replay the recorded changes without an account.
 - curl for the optional HTTP walkthrough.
 
 ## Run the example
 
-From `prompt-engineering/` in a fresh checkout, run the original tests and prepare
-each change in its own directory.
+From `prompt-engineering/`, run the original tests and make two clean copies of the app
+outside the repository. The starting API has no authentication. Use disposable local data.
 
 ```bash
 uv sync --locked
 uv run pytest -q
+work=$(mktemp -d)
+echo "$work"
+for project in first second; do
+  mkdir "$work/$project"
+  cp -R src tests pyproject.toml uv.lock .python-version "$work/$project/"
+done
+cp prompts/SPEC.md "$work/second/"
+```
+
+Expect 9 passing tests. Open the two directories under the printed path in separate
+sessions with the same agent.
+
+1. In `first/`, send the [first prompt](prompts/1-prompt.md). Trace a publish request
+   and check how the service identifies the caller, stores keys and revokes access.
+2. In `second/`, review or adapt `SPEC.md` before sending the [second prompt](prompts/2-prompt.md).
+   Which decisions can you trace back to a requirement?
+
+Run `uv run pytest -q` in each copy and compare the behavior your tests cover.
+
+### Optional replay
+
+To compare your results with the recorded implementations, run these commands from
+`prompt-engineering/`. The patches apply to separate copies of the original app.
+
+```bash
 sh scripts/prepare 1
 sh scripts/prepare 2
 (cd run-1 && uv run --locked pytest -q)
 (cd run-2 && uv run --locked pytest -q)
 ```
 
-Expect 9, 23 and 40 passing tests respectively. The two suites make different assertions.
+Expect 23 passing tests in `run-1/` and 40 in `run-2/`. The two suites make different assertions.
 Compare the handling of the caller in `src/changelog/dependencies.py` and
 `src/changelog/entries/router.py` in each copy.
 
@@ -53,7 +80,11 @@ in one go. It creates fresh temporary copies for the replays.
 
 ## Try a release
 
-In one terminal, start the second implementation with a fresh local database.
+The commands below use the recorded `run-2/` from the optional replay. To try your own
+implementation, open both terminals in your `second/` directory, skip each `cd run-2`
+and adapt the commands if you changed the interface.
+
+In the first terminal, start the server with a fresh local database.
 
 ```bash
 cd run-2
