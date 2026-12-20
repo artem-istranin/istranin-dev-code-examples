@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+case ${1:-} in
+    1|2) run=$1 ;;
+    *) echo "Usage: $0 1|2" >&2; exit 1 ;;
+esac
+
+cd "$(dirname "$0")/.."
+dest="${2:-run-$run}"
+patch="$PWD/prompts/$run-result.patch"
+mkdir "$dest"
+cp -R src tests pyproject.toml uv.lock .python-version "$dest/"
+cd "$dest"
+# Keep Git from resolving patch paths against the outer examples repository.
+GIT_CEILING_DIRECTORIES="$(dirname "$PWD")" git apply --no-index "$patch"

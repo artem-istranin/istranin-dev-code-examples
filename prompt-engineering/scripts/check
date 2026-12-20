@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+check_project() (
+    cd "$1"
+    uv sync --locked
+    uv run ruff check
+    uv run ruff format --check
+    uv run pytest -q
+)
+
+check_project .
+for run in 1 2; do
+    sh scripts/prepare "$run" "$work/run-$run"
+    check_project "$work/run-$run"
+done

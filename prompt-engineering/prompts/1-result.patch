@@ -1,0 +1,278 @@
+diff --git a/src/changelog/config.py b/src/changelog/config.py
+index e495e64..bb2f5c8 100644
+--- a/src/changelog/config.py
++++ b/src/changelog/config.py
+@@ -1,13 +1,23 @@
+ import os
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+
+
+ @dataclass(frozen=True)
+ class Settings:
+     db_path: str
++    api_keys: frozenset[str] = field(default_factory=frozenset)
++
++
++def _parse_keys(raw: str) -> frozenset[str]:
++    return frozenset(
++        key.strip() for key in raw.split(",") if key.strip()
++    )
+
+
+ def load_settings() -> Settings:
+     return Settings(
+-        db_path=os.environ.get("CHANGELOG_DB", "changelog.db")
++        db_path=os.environ.get("CHANGELOG_DB", "changelog.db"),
++        api_keys=_parse_keys(
++            os.environ.get("CHANGELOG_API_KEYS", "")
++        ),
+     )
+diff --git a/src/changelog/dependencies.py b/src/changelog/dependencies.py
+index 235bcc9..e07cc12 100644
+--- a/src/changelog/dependencies.py
++++ b/src/changelog/dependencies.py
+@@ -1,10 +1,31 @@
++import secrets
+ import sqlite3
+ from collections.abc import Iterator
+
+-from fastapi import Request
++from fastapi import Request, Security
++from fastapi.security import APIKeyHeader
+
+ from changelog.db import connection
++from changelog.errors import Unauthorized
++
++api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+ def get_db(request: Request) -> Iterator[sqlite3.Connection]:
+     yield from connection(request.app.state.settings.db_path)
++
++
++def _is_valid(provided: str, keys: frozenset[str]) -> bool:
++    return any(
++        secrets.compare_digest(provided.encode(), key.encode())
++        for key in keys
++    )
++
++
++def require_api_key(
++    request: Request,
++    provided: str | None = Security(api_key_header),
++) -> None:
++    keys = request.app.state.settings.api_keys
++    if not provided or not _is_valid(provided, keys):
++        raise Unauthorized("Missing or invalid API key")
+diff --git a/src/changelog/entries/router.py b/src/changelog/entries/router.py
+index 270d99e..92f59d1 100644
+--- a/src/changelog/entries/router.py
++++ b/src/changelog/entries/router.py
+@@ -2,11 +2,12 @@ import sqlite3
+
+ from fastapi import APIRouter, Depends, Response
+
+-from changelog.dependencies import get_db
++from changelog.dependencies import get_db, require_api_key
+ from changelog.entries import service
+ from changelog.entries.schemas import Entry, EntryCreate, EntryUpdate
+
+ router = APIRouter(prefix="/entries", tags=["entries"])
++team_only = [Depends(require_api_key)]
+
+
+ @router.get("")
+@@ -23,14 +24,14 @@ def get_entry(
+     return service.get_published(conn, entry_id)
+
+
+-@router.post("", status_code=201)
++@router.post("", status_code=201, dependencies=team_only)
+ def create_entry(
+     data: EntryCreate, conn: sqlite3.Connection = Depends(get_db)
+ ) -> Entry:
+     return service.create(conn, data)
+
+
+-@router.patch("/{entry_id}")
++@router.patch("/{entry_id}", dependencies=team_only)
+ def update_entry(
+     entry_id: int,
+     data: EntryUpdate,
+@@ -39,14 +40,14 @@ def update_entry(
+     return service.update(conn, entry_id, data)
+
+
+-@router.post("/{entry_id}/publish")
++@router.post("/{entry_id}/publish", dependencies=team_only)
+ def publish_entry(
+     entry_id: int, conn: sqlite3.Connection = Depends(get_db)
+ ) -> Entry:
+     return service.publish(conn, entry_id)
+
+
+-@router.delete("/{entry_id}", status_code=204)
++@router.delete("/{entry_id}", status_code=204, dependencies=team_only)
+ def delete_entry(
+     entry_id: int, conn: sqlite3.Connection = Depends(get_db)
+ ) -> Response:
+diff --git a/src/changelog/errors.py b/src/changelog/errors.py
+index f45a802..3f8f22b 100644
+--- a/src/changelog/errors.py
++++ b/src/changelog/errors.py
+@@ -12,6 +12,11 @@ class AppError(Exception):
+         self.message = message
+
+
++class Unauthorized(AppError):
++    status_code = 401
++    code = "unauthorized"
++
++
+ class NotFound(AppError):
+     status_code = 404
+     code = "not_found"
+diff --git a/tests/conftest.py b/tests/conftest.py
+index e3cf2a4..6ce08c8 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -4,10 +4,26 @@ from fastapi.testclient import TestClient
+ from changelog.config import Settings
+ from changelog.main import create_app
+
++API_KEY = "test-team-key"
++
++
++@pytest.fixture
++def app(tmp_path):
++    return create_app(
++        Settings(
++            db_path=str(tmp_path / "test.db"),
++            api_keys=frozenset({API_KEY}),
++        )
++    )
++
++
++@pytest.fixture
++def client(app) -> TestClient:
++    return TestClient(app, headers={"X-API-Key": API_KEY})
++
+
+ @pytest.fixture
+-def client(tmp_path) -> TestClient:
+-    app = create_app(Settings(db_path=str(tmp_path / "test.db")))
++def anonymous(app) -> TestClient:
+     return TestClient(app)
+
+
+diff --git a/tests/test_auth.py b/tests/test_auth.py
+new file mode 100644
+index 0000000..fd0c402
+--- /dev/null
++++ b/tests/test_auth.py
+@@ -0,0 +1,104 @@
++import pytest
++from fastapi.testclient import TestClient
++
++from changelog.config import Settings, load_settings
++from changelog.main import create_app
++
++WRITE_REQUESTS = [
++    ("post", "/entries"),
++    ("patch", "/entries/{id}"),
++    ("post", "/entries/{id}/publish"),
++    ("delete", "/entries/{id}"),
++]
++
++
++def send(client, method, path, draft, **kwargs):
++    url = path.format(id=draft["id"])
++    if method in ("post", "patch"):
++        kwargs.setdefault(
++            "json",
++            {"version": "1.4.1", "title": "x", "body": "y"},
++        )
++    return getattr(client, method)(url, **kwargs)
++
++
++@pytest.mark.parametrize(("method", "path"), WRITE_REQUESTS)
++def test_write_without_key_is_rejected(
++    anonymous, draft, method, path
++):
++    response = send(anonymous, method, path, draft)
++    assert response.status_code == 401
++    assert response.json() == {
++        "error": {
++            "code": "unauthorized",
++            "message": "Missing or invalid API key",
++        }
++    }
++
++
++@pytest.mark.parametrize(("method", "path"), WRITE_REQUESTS)
++def test_write_with_wrong_key_is_rejected(
++    anonymous, draft, method, path
++):
++    response = send(
++        anonymous,
++        method,
++        path,
++        draft,
++        headers={"X-API-Key": "wrong"},
++    )
++    assert response.status_code == 401
++
++
++def test_rejected_write_changes_nothing(client, anonymous, draft):
++    anonymous.post(f"/entries/{draft['id']}/publish")
++    anonymous.delete(f"/entries/{draft['id']}")
++    assert anonymous.get("/entries").json() == []
++    assert (
++        client.patch(
++            f"/entries/{draft['id']}", json={"title": "x"}
++        ).status_code
++        == 200
++    )
++
++
++def test_reads_are_public(client, anonymous, draft):
++    client.post(f"/entries/{draft['id']}/publish")
++    assert anonymous.get("/entries").status_code == 200
++    assert anonymous.get(f"/entries/{draft['id']}").status_code == 200
++    assert anonymous.get("/health").status_code == 200
++
++
++def test_writes_are_closed_without_configured_keys(tmp_path):
++    app = create_app(Settings(db_path=str(tmp_path / "test.db")))
++    client = TestClient(app, headers={"X-API-Key": ""})
++    response = client.post(
++        "/entries",
++        json={"version": "1.0.0", "title": "x", "body": "y"},
++    )
++    assert response.status_code == 401
++
++
++def test_any_configured_key_is_accepted(tmp_path):
++    app = create_app(
++        Settings(
++            db_path=str(tmp_path / "test.db"),
++            api_keys=frozenset({"alice-key", "bob-key"}),
++        )
++    )
++    client = TestClient(app, headers={"X-API-Key": "bob-key"})
++    response = client.post(
++        "/entries",
++        json={"version": "1.0.0", "title": "x", "body": "y"},
++    )
++    assert response.status_code == 201
++
++
++def test_keys_are_loaded_from_environment(monkeypatch):
++    monkeypatch.setenv("CHANGELOG_API_KEYS", " alice-key, ,bob-key ")
++    assert load_settings().api_keys == {"alice-key", "bob-key"}
++
++
++def test_keys_default_to_none(monkeypatch):
++    monkeypatch.delenv("CHANGELOG_API_KEYS", raising=False)
++    assert load_settings().api_keys == frozenset()
