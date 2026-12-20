@@ -1,0 +1,873 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index b09f859..c629d00 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -7,6 +7,9 @@ dependencies = [
+     "uvicorn>=0.32",
+ ]
+
++[project.scripts]
++changelog-keys = "changelog.keys.cli:main"
++
+ [build-system]
+ requires = ["uv_build>=0.10.0,<0.11.0"]
+ build-backend = "uv_build"
+diff --git a/src/changelog/db.py b/src/changelog/db.py
+index e09acaa..70dca62 100644
+--- a/src/changelog/db.py
++++ b/src/changelog/db.py
+@@ -8,10 +8,25 @@ CREATE TABLE IF NOT EXISTS entries (
+     title TEXT NOT NULL,
+     body TEXT NOT NULL,
+     published_at TEXT,
+-    created_at TEXT NOT NULL
++    created_at TEXT NOT NULL,
++    created_by TEXT,
++    published_by TEXT
+ );
++
++CREATE TABLE IF NOT EXISTS api_keys (
++    id INTEGER PRIMARY KEY AUTOINCREMENT,
++    name TEXT NOT NULL,
++    key_hash TEXT NOT NULL UNIQUE,
++    created_at TEXT NOT NULL,
++    revoked_at TEXT
++);
++
++CREATE UNIQUE INDEX IF NOT EXISTS api_keys_one_active
++ON api_keys (name) WHERE revoked_at IS NULL;
+ """
+
++ENTRY_MEMBER_COLUMNS = ("created_by", "published_by")
++
+
+ def connect(db_path: str) -> sqlite3.Connection:
+     conn = sqlite3.connect(db_path, check_same_thread=False)
+@@ -19,9 +34,22 @@ def connect(db_path: str) -> sqlite3.Connection:
+     return conn
+
+
++def _add_entry_member_columns(conn: sqlite3.Connection) -> None:
++    existing = {
++        row["name"]
++        for row in conn.execute("PRAGMA table_info(entries)")
++    }
++    for column in ENTRY_MEMBER_COLUMNS:
++        if column not in existing:
++            conn.execute(
++                f"ALTER TABLE entries ADD COLUMN {column} TEXT"
++            )
++
++
+ def init_db(db_path: str) -> None:
+     with connect(db_path) as conn:
+         conn.executescript(SCHEMA)
++        _add_entry_member_columns(conn)
+
+
+ def connection(db_path: str) -> Iterator[sqlite3.Connection]:
+diff --git a/src/changelog/dependencies.py b/src/changelog/dependencies.py
+index 235bcc9..8c8e2bc 100644
+--- a/src/changelog/dependencies.py
++++ b/src/changelog/dependencies.py
+@@ -1,10 +1,34 @@
+ import sqlite3
+ from collections.abc import Iterator
+
+-from fastapi import Request
++from fastapi import Depends, Request
++from fastapi.security import (
++    HTTPAuthorizationCredentials,
++    HTTPBearer,
++)
+
+ from changelog.db import connection
++from changelog.errors import Unauthorized
++from changelog.keys import service as keys_service
++
++bearer = HTTPBearer(auto_error=False)
+
+
+ def get_db(request: Request) -> Iterator[sqlite3.Connection]:
+     yield from connection(request.app.state.settings.db_path)
++
++
++def current_member(
++    credentials: HTTPAuthorizationCredentials | None = Depends(
++        bearer
++    ),
++    conn: sqlite3.Connection = Depends(get_db),
++) -> str:
++    member = None
++    if credentials is not None:
++        member = keys_service.member_for(
++            conn, credentials.credentials
++        )
++    if member is None:
++        raise Unauthorized("Missing or invalid API key")
++    return member
+diff --git a/src/changelog/entries/repository.py b/src/changelog/entries/repository.py
+index 5f60286..d530b99 100644
+--- a/src/changelog/entries/repository.py
++++ b/src/changelog/entries/repository.py
+@@ -22,12 +22,17 @@ def get(
+
+
+ def insert(
+-    conn: sqlite3.Connection, version: str, title: str, body: str
++    conn: sqlite3.Connection,
++    version: str,
++    title: str,
++    body: str,
++    created_by: str,
+ ) -> int:
+     cur = conn.execute(
+-        "INSERT INTO entries (version, title, body, created_at)"
+-        " VALUES (?, ?, ?, ?)",
+-        (version, title, body, _now()),
++        "INSERT INTO entries"
++        " (version, title, body, created_at, created_by)"
++        " VALUES (?, ?, ?, ?, ?)",
++        (version, title, body, _now(), created_by),
+     )
+     return cur.lastrowid
+
+@@ -44,10 +49,13 @@ def update(
+     )
+
+
+-def mark_published(conn: sqlite3.Connection, entry_id: int) -> None:
++def mark_published(
++    conn: sqlite3.Connection, entry_id: int, published_by: str
++) -> None:
+     conn.execute(
+-        "UPDATE entries SET published_at = ? WHERE id = ?",
+-        (_now(), entry_id),
++        "UPDATE entries SET published_at = ?, published_by = ?"
++        " WHERE id = ?",
++        (_now(), published_by, entry_id),
+     )
+
+
+diff --git a/src/changelog/entries/router.py b/src/changelog/entries/router.py
+index 270d99e..45b59cc 100644
+--- a/src/changelog/entries/router.py
++++ b/src/changelog/entries/router.py
+@@ -2,9 +2,14 @@ import sqlite3
+
+ from fastapi import APIRouter, Depends, Response
+
+-from changelog.dependencies import get_db
++from changelog.dependencies import current_member, get_db
+ from changelog.entries import service
+-from changelog.entries.schemas import Entry, EntryCreate, EntryUpdate
++from changelog.entries.schemas import (
++    AuthoredEntry,
++    Entry,
++    EntryCreate,
++    EntryUpdate,
++)
+
+ router = APIRouter(prefix="/entries", tags=["entries"])
+
+@@ -25,28 +30,36 @@ def get_entry(
+
+ @router.post("", status_code=201)
+ def create_entry(
+-    data: EntryCreate, conn: sqlite3.Connection = Depends(get_db)
+-) -> Entry:
+-    return service.create(conn, data)
++    data: EntryCreate,
++    member: str = Depends(current_member),
++    conn: sqlite3.Connection = Depends(get_db),
++) -> AuthoredEntry:
++    return service.create(conn, data, member)
+
+
+-@router.patch("/{entry_id}")
++@router.patch("/{entry_id}", dependencies=[Depends(current_member)])
+ def update_entry(
+     entry_id: int,
+     data: EntryUpdate,
+     conn: sqlite3.Connection = Depends(get_db),
+-) -> Entry:
++) -> AuthoredEntry:
+     return service.update(conn, entry_id, data)
+
+
+ @router.post("/{entry_id}/publish")
+ def publish_entry(
+-    entry_id: int, conn: sqlite3.Connection = Depends(get_db)
+-) -> Entry:
+-    return service.publish(conn, entry_id)
++    entry_id: int,
++    member: str = Depends(current_member),
++    conn: sqlite3.Connection = Depends(get_db),
++) -> AuthoredEntry:
++    return service.publish(conn, entry_id, member)
+
+
+-@router.delete("/{entry_id}", status_code=204)
++@router.delete(
++    "/{entry_id}",
++    status_code=204,
++    dependencies=[Depends(current_member)],
++)
+ def delete_entry(
+     entry_id: int, conn: sqlite3.Connection = Depends(get_db)
+ ) -> Response:
+diff --git a/src/changelog/entries/schemas.py b/src/changelog/entries/schemas.py
+index 10dc9f4..10773a7 100644
+--- a/src/changelog/entries/schemas.py
++++ b/src/changelog/entries/schemas.py
+@@ -26,3 +26,8 @@ class Entry(BaseModel):
+     body: str
+     published_at: datetime | None
+     created_at: datetime
++
++
++class AuthoredEntry(Entry):
++    created_by: str | None
++    published_by: str | None
+diff --git a/src/changelog/entries/service.py b/src/changelog/entries/service.py
+index 9605b4d..c1f886e 100644
+--- a/src/changelog/entries/service.py
++++ b/src/changelog/entries/service.py
+@@ -1,7 +1,12 @@
+ import sqlite3
+
+ from changelog.entries import repository
+-from changelog.entries.schemas import Entry, EntryCreate, EntryUpdate
++from changelog.entries.schemas import (
++    AuthoredEntry,
++    Entry,
++    EntryCreate,
++    EntryUpdate,
++)
+ from changelog.errors import Conflict, NotFound
+
+
+@@ -12,6 +17,12 @@ def _require(conn: sqlite3.Connection, entry_id: int) -> sqlite3.Row:
+     return row
+
+
++def _authored(
++    conn: sqlite3.Connection, entry_id: int
++) -> AuthoredEntry:
++    return AuthoredEntry(**dict(_require(conn, entry_id)))
++
++
+ def list_published(conn: sqlite3.Connection) -> list[Entry]:
+     return [
+         Entry(**dict(row)) for row in repository.list_published(conn)
+@@ -25,29 +36,33 @@ def get_published(conn: sqlite3.Connection, entry_id: int) -> Entry:
+     return Entry(**dict(row))
+
+
+-def create(conn: sqlite3.Connection, data: EntryCreate) -> Entry:
++def create(
++    conn: sqlite3.Connection, data: EntryCreate, member: str
++) -> AuthoredEntry:
+     entry_id = repository.insert(
+-        conn, data.version, data.title, data.body
++        conn, data.version, data.title, data.body, member
+     )
+-    return Entry(**dict(_require(conn, entry_id)))
++    return _authored(conn, entry_id)
+
+
+ def update(
+     conn: sqlite3.Connection, entry_id: int, data: EntryUpdate
+-) -> Entry:
++) -> AuthoredEntry:
+     _require(conn, entry_id)
+     repository.update(
+         conn, entry_id, data.model_dump(exclude_unset=True)
+     )
+-    return Entry(**dict(_require(conn, entry_id)))
++    return _authored(conn, entry_id)
+
+
+-def publish(conn: sqlite3.Connection, entry_id: int) -> Entry:
++def publish(
++    conn: sqlite3.Connection, entry_id: int, member: str
++) -> AuthoredEntry:
+     row = _require(conn, entry_id)
+     if row["published_at"] is not None:
+         raise Conflict(f"Entry {entry_id} is already published")
+-    repository.mark_published(conn, entry_id)
+-    return Entry(**dict(_require(conn, entry_id)))
++    repository.mark_published(conn, entry_id, member)
++    return _authored(conn, entry_id)
+
+
+ def delete(conn: sqlite3.Connection, entry_id: int) -> None:
+diff --git a/src/changelog/errors.py b/src/changelog/errors.py
+index f45a802..3f8f22b 100644
+--- a/src/changelog/errors.py
++++ b/src/changelog/errors.py
+@@ -12,6 +12,11 @@ class AppError(Exception):
+         self.message = message
+
+
++class Unauthorized(AppError):
++    status_code = 401
++    code = "unauthorized"
++
++
+ class NotFound(AppError):
+     status_code = 404
+     code = "not_found"
+diff --git a/src/changelog/keys/__init__.py b/src/changelog/keys/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/src/changelog/keys/cli.py b/src/changelog/keys/cli.py
+new file mode 100644
+index 0000000..6da0869
+--- /dev/null
++++ b/src/changelog/keys/cli.py
+@@ -0,0 +1,46 @@
++import argparse
++import sys
++from contextlib import contextmanager
++
++from changelog.config import load_settings
++from changelog.db import connection, init_db
++from changelog.errors import AppError
++from changelog.keys import service
++
++
++def _parser() -> argparse.ArgumentParser:
++    parser = argparse.ArgumentParser(
++        prog="changelog-keys",
++        description="Manage the team's API keys.",
++    )
++    commands = parser.add_subparsers(dest="command", required=True)
++    create = commands.add_parser(
++        "create", help="create a key and print it once"
++    )
++    create.add_argument("name")
++    revoke = commands.add_parser(
++        "revoke", help="revoke a team member's active key"
++    )
++    revoke.add_argument("name")
++    commands.add_parser("list", help="list keys without the keys")
++    return parser
++
++
++def main(argv: list[str] | None = None) -> None:
++    args = _parser().parse_args(argv)
++    db_path = load_settings().db_path
++    init_db(db_path)
++    try:
++        with contextmanager(connection)(db_path) as conn:
++            if args.command == "create":
++                print(service.create(conn, args.name))
++            elif args.command == "revoke":
++                service.revoke(conn, args.name)
++                print(f"Revoked the key of {args.name}")
++            else:
++                for key in service.list_keys(conn):
++                    revoked = key.revoked_at or "-"
++                    print(f"{key.name}\t{key.created_at}\t{revoked}")
++    except AppError as exc:
++        print(f"error: {exc.message}", file=sys.stderr)
++        sys.exit(1)
+diff --git a/src/changelog/keys/repository.py b/src/changelog/keys/repository.py
+new file mode 100644
+index 0000000..08f6917
+--- /dev/null
++++ b/src/changelog/keys/repository.py
+@@ -0,0 +1,52 @@
++import sqlite3
++from datetime import UTC, datetime
++
++
++def _now() -> str:
++    return datetime.now(UTC).isoformat()
++
++
++def list_all(conn: sqlite3.Connection) -> list[sqlite3.Row]:
++    return conn.execute(
++        "SELECT name, created_at, revoked_at FROM api_keys"
++        " ORDER BY name, id"
++    ).fetchall()
++
++
++def get_active_by_name(
++    conn: sqlite3.Connection, name: str
++) -> sqlite3.Row | None:
++    return conn.execute(
++        "SELECT * FROM api_keys"
++        " WHERE name = ? AND revoked_at IS NULL",
++        (name,),
++    ).fetchone()
++
++
++def get_active_by_hash(
++    conn: sqlite3.Connection, key_hash: str
++) -> sqlite3.Row | None:
++    return conn.execute(
++        "SELECT * FROM api_keys"
++        " WHERE key_hash = ? AND revoked_at IS NULL",
++        (key_hash,),
++    ).fetchone()
++
++
++def insert(
++    conn: sqlite3.Connection, name: str, key_hash: str
++) -> None:
++    conn.execute(
++        "INSERT INTO api_keys (name, key_hash, created_at)"
++        " VALUES (?, ?, ?)",
++        (name, key_hash, _now()),
++    )
++
++
++def revoke_active(conn: sqlite3.Connection, name: str) -> int:
++    cur = conn.execute(
++        "UPDATE api_keys SET revoked_at = ?"
++        " WHERE name = ? AND revoked_at IS NULL",
++        (_now(), name),
++    )
++    return cur.rowcount
+diff --git a/src/changelog/keys/schemas.py b/src/changelog/keys/schemas.py
+new file mode 100644
+index 0000000..e9e637d
+--- /dev/null
++++ b/src/changelog/keys/schemas.py
+@@ -0,0 +1,9 @@
++from datetime import datetime
++
++from pydantic import BaseModel
++
++
++class ApiKey(BaseModel):
++    name: str
++    created_at: datetime
++    revoked_at: datetime | None
+diff --git a/src/changelog/keys/service.py b/src/changelog/keys/service.py
+new file mode 100644
+index 0000000..22c8c64
+--- /dev/null
++++ b/src/changelog/keys/service.py
+@@ -0,0 +1,35 @@
++import hashlib
++import secrets
++import sqlite3
++
++from changelog.errors import Conflict, NotFound
++from changelog.keys import repository
++from changelog.keys.schemas import ApiKey
++
++KEY_PREFIX = "chl_"
++
++
++def hash_key(key: str) -> str:
++    return hashlib.sha256(key.encode()).hexdigest()
++
++
++def create(conn: sqlite3.Connection, name: str) -> str:
++    if repository.get_active_by_name(conn, name) is not None:
++        raise Conflict(f"{name} already has an active key")
++    key = KEY_PREFIX + secrets.token_urlsafe(32)
++    repository.insert(conn, name, hash_key(key))
++    return key
++
++
++def revoke(conn: sqlite3.Connection, name: str) -> None:
++    if repository.revoke_active(conn, name) == 0:
++        raise NotFound(f"{name} has no active key")
++
++
++def list_keys(conn: sqlite3.Connection) -> list[ApiKey]:
++    return [ApiKey(**dict(row)) for row in repository.list_all(conn)]
++
++
++def member_for(conn: sqlite3.Connection, key: str) -> str | None:
++    row = repository.get_active_by_hash(conn, hash_key(key))
++    return None if row is None else row["name"]
+diff --git a/tests/conftest.py b/tests/conftest.py
+index e3cf2a4..7bb2c8b 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -1,16 +1,76 @@
++import sqlite3
++from collections.abc import Callable
++from contextlib import contextmanager
++
+ import pytest
+ from fastapi.testclient import TestClient
+
+ from changelog.config import Settings
++from changelog.db import connection
++from changelog.keys import service as keys_service
+ from changelog.main import create_app
+
+
++def _bearer(key: str) -> dict:
++    return {"Authorization": f"Bearer {key}"}
++
++
++@pytest.fixture
++def bearer() -> Callable[[str], dict]:
++    return _bearer
++
++
++@pytest.fixture
++def db_path(tmp_path) -> str:
++    return str(tmp_path / "test.db")
++
++
++@pytest.fixture
++def app(db_path):
++    return create_app(Settings(db_path=db_path))
++
++
++@pytest.fixture
++def db(app, db_path) -> Callable:
++    return contextmanager(lambda: connection(db_path))
++
++
+ @pytest.fixture
+-def client(tmp_path) -> TestClient:
+-    app = create_app(Settings(db_path=str(tmp_path / "test.db")))
++def issue_key(db) -> Callable[[str], str]:
++    def issue(name: str) -> str:
++        with db() as conn:
++            return keys_service.create(conn, name)
++
++    return issue
++
++
++@pytest.fixture
++def revoke_key(db) -> Callable[[str], None]:
++    def revoke(name: str) -> None:
++        with db() as conn:
++            keys_service.revoke(conn, name)
++
++    return revoke
++
++
++@pytest.fixture
++def client(app, issue_key) -> TestClient:
++    return TestClient(app, headers=_bearer(issue_key("alice")))
++
++
++@pytest.fixture
++def anonymous(app) -> TestClient:
+     return TestClient(app)
+
+
++@pytest.fixture
++def raw_db(db_path) -> sqlite3.Connection:
++    conn = sqlite3.connect(db_path)
++    conn.row_factory = sqlite3.Row
++    yield conn
++    conn.close()
++
++
+ @pytest.fixture
+ def draft(client) -> dict:
+     response = client.post(
+diff --git a/tests/test_auth.py b/tests/test_auth.py
+new file mode 100644
+index 0000000..ece1d9d
+--- /dev/null
++++ b/tests/test_auth.py
+@@ -0,0 +1,185 @@
++import hashlib
++import sqlite3
++
++import pytest
++from fastapi.testclient import TestClient
++
++from changelog.config import Settings
++from changelog.main import create_app
++
++UNAUTHORIZED = {
++    "error": {
++        "code": "unauthorized",
++        "message": "Missing or invalid API key",
++    }
++}
++
++WRITE_REQUESTS = [
++    ("post", "/entries"),
++    ("patch", "/entries/{id}"),
++    ("post", "/entries/{id}/publish"),
++    ("delete", "/entries/{id}"),
++]
++
++NEW_ENTRY = {"version": "1.5.0", "title": "Search", "body": "Yes."}
++
++
++def send(client, method, path, draft, headers=None):
++    url = path.format(id=draft["id"])
++    kwargs = {"headers": headers or {}}
++    if method in ("post", "patch") and "{id}" not in path:
++        kwargs["json"] = NEW_ENTRY
++    elif method == "patch":
++        kwargs["json"] = {"title": "Changed"}
++    return getattr(client, method)(url, **kwargs)
++
++
++@pytest.fixture
++def revoked_key(issue_key, revoke_key) -> str:
++    key = issue_key("carol")
++    revoke_key("carol")
++    return key
++
++
++@pytest.fixture
++def invalid_headers(revoked_key, bearer) -> dict:
++    return {
++        "no key": {},
++        "unknown key": bearer("chl_unknown"),
++        "revoked key": bearer(revoked_key),
++    }
++
++
++@pytest.mark.parametrize(("method", "path"), WRITE_REQUESTS)
++@pytest.mark.parametrize(
++    "cause", ["no key", "unknown key", "revoked key"]
++)
++def test_write_without_valid_key_is_rejected(
++    client, anonymous, draft, invalid_headers, method, path, cause
++):
++    response = send(
++        anonymous, method, path, draft, invalid_headers[cause]
++    )
++    assert response.status_code == 401
++    assert response.json() == UNAUTHORIZED
++    rows = client.get("/entries").json()
++    assert rows == []
++    fetched = client.patch(f"/entries/{draft['id']}", json={})
++    assert fetched.json() == draft
++
++
++def test_write_with_active_key_succeeds(client):
++    created = client.post("/entries", json=NEW_ENTRY)
++    assert created.status_code == 201
++    url = f"/entries/{created.json()['id']}"
++    assert client.patch(url, json={"title": "x"}).status_code == 200
++    assert client.post(f"{url}/publish").status_code == 200
++    assert client.delete(url).status_code == 204
++
++
++def test_key_in_other_header_is_rejected(app, issue_key):
++    client = TestClient(app, headers={"X-API-Key": issue_key("bob")})
++    response = client.post("/entries", json=NEW_ENTRY)
++    assert response.status_code == 401
++
++
++def test_key_needs_bearer_scheme(app, issue_key):
++    key = issue_key("bob")
++    client = TestClient(app, headers={"Authorization": key})
++    response = client.post("/entries", json=NEW_ENTRY)
++    assert response.status_code == 401
++
++
++def test_rejection_comes_before_validation(anonymous):
++    response = anonymous.post("/entries", json={"version": ""})
++    assert response.status_code == 401
++
++
++def test_creator_is_recorded(draft):
++    assert draft["created_by"] == "alice"
++    assert draft["published_by"] is None
++
++
++def test_publisher_is_recorded(app, issue_key, bearer, draft):
++    bob = TestClient(app, headers=bearer(issue_key("bob")))
++    published = bob.post(f"/entries/{draft['id']}/publish").json()
++    assert published["created_by"] == "alice"
++    assert published["published_by"] == "bob"
++
++
++def test_key_acts_for_its_own_member(app, issue_key, bearer):
++    issue_key("alice")
++    bob = TestClient(app, headers=bearer(issue_key("bob")))
++    entry = bob.post("/entries", json=NEW_ENTRY).json()
++    assert entry["created_by"] == "bob"
++
++
++def test_revocation_applies_to_next_request(client, revoke_key):
++    assert client.post("/entries", json=NEW_ENTRY).status_code == 201
++    revoke_key("alice")
++    response = client.post("/entries", json=NEW_ENTRY)
++    assert response.status_code == 401
++
++
++def test_names_outlive_keys(
++    client, draft, revoke_key, issue_key, bearer
++):
++    revoke_key("alice")
++    client.headers.update(bearer(issue_key("bob")))
++    response = client.patch(f"/entries/{draft['id']}", json={})
++    assert response.json()["created_by"] == "alice"
++
++
++def test_reads_are_public_and_hide_members(client, anonymous, draft):
++    client.post(f"/entries/{draft['id']}/publish")
++    assert anonymous.get("/health").json() == {"status": "ok"}
++    listed = anonymous.get("/entries")
++    single = anonymous.get(f"/entries/{draft['id']}")
++    assert listed.status_code == single.status_code == 200
++    assert listed.json() == [single.json()]
++    assert set(single.json()) == {
++        "id",
++        "version",
++        "title",
++        "body",
++        "published_at",
++        "created_at",
++    }
++
++
++def test_only_key_hash_is_stored(issue_key, raw_db):
++    key = issue_key("alice")
++    rows = raw_db.execute("SELECT * FROM api_keys").fetchall()
++    assert [row["key_hash"] for row in rows] == [
++        hashlib.sha256(key.encode()).hexdigest()
++    ]
++    assert key not in str([tuple(row) for row in rows])
++
++
++def test_existing_entries_keep_null_members(tmp_path):
++    db_path = str(tmp_path / "old.db")
++    conn = sqlite3.connect(db_path)
++    conn.execute(
++        """CREATE TABLE entries (
++            id INTEGER PRIMARY KEY AUTOINCREMENT,
++            version TEXT NOT NULL,
++            title TEXT NOT NULL,
++            body TEXT NOT NULL,
++            published_at TEXT,
++            created_at TEXT NOT NULL
++        )"""
++    )
++    conn.execute(
++        "INSERT INTO entries VALUES (1, '1.0.0', 'Old', 'Body',"
++        " '2026-01-02T00:00:00+00:00', '2026-01-01T00:00:00+00:00')"
++    )
++    conn.commit()
++    conn.close()
++
++    app = create_app(Settings(db_path=db_path))
++    assert TestClient(app).get("/entries/1").status_code == 200
++    conn = sqlite3.connect(db_path)
++    row = conn.execute(
++        "SELECT created_by, published_by FROM entries"
++    ).fetchone()
++    assert row == (None, None)
+diff --git a/tests/test_keys_cli.py b/tests/test_keys_cli.py
+new file mode 100644
+index 0000000..35dec95
+--- /dev/null
++++ b/tests/test_keys_cli.py
+@@ -0,0 +1,104 @@
++import re
++import sqlite3
++
++import pytest
++
++from changelog.keys import cli
++
++NEW_ENTRY = {"version": "1.5.0", "title": "Search", "body": "Yes."}
++
++
++@pytest.fixture
++def run(monkeypatch, capsys, db_path):
++    monkeypatch.setenv("CHANGELOG_DB", db_path)
++
++    def run(*args: str) -> tuple[int, str, str]:
++        try:
++            cli.main(list(args))
++            code = 0
++        except SystemExit as exc:
++            code = exc.code
++        out, err = capsys.readouterr()
++        return code, out, err
++
++    return run
++
++
++def test_create_prints_usable_key(run, anonymous, bearer):
++    code, out, _ = run("create", "alice")
++    key = out.strip()
++    assert code == 0
++    assert re.fullmatch(r"chl_[A-Za-z0-9_-]{43}", key)
++    response = anonymous.post(
++        "/entries", json=NEW_ENTRY, headers=bearer(key)
++    )
++    assert response.status_code == 201
++
++
++def test_create_refuses_second_active_key(run, db_path):
++    run("create", "alice")
++    code, out, err = run("create", "alice")
++    assert code == 1
++    assert out == ""
++    assert "alice already has an active key" in err
++    count = (
++        sqlite3.connect(db_path)
++        .execute("SELECT COUNT(*) FROM api_keys")
++        .fetchone()
++    )
++    assert count == (1,)
++
++
++def test_revoke_rejects_key(run, anonymous, bearer):
++    key = run("create", "alice")[1].strip()
++    assert run("revoke", "alice")[0] == 0
++    response = anonymous.post(
++        "/entries", json=NEW_ENTRY, headers=bearer(key)
++    )
++    assert response.status_code == 401
++
++
++def test_revoke_without_active_key_fails(run):
++    code, _, err = run("revoke", "alice")
++    assert code == 1
++    assert "alice has no active key" in err
++
++
++def test_list_shows_members_without_keys(run):
++    alice = run("create", "alice")[1].strip()
++    run("revoke", "alice")
++    bob = run("create", "bob")[1].strip()
++    code, out, _ = run("list")
++    assert code == 0
++    lines = dict(
++        (line.split("\t")[0], line.split("\t")[1:])
++        for line in out.splitlines()
++    )
++    assert lines["alice"][1] != "-"
++    assert lines["bob"][1] == "-"
++    assert alice not in out and bob not in out
++
++
++def test_new_key_after_revocation(run, db_path):
++    run("create", "alice")
++    run("revoke", "alice")
++    assert run("create", "alice")[0] == 0
++    active = (
++        sqlite3.connect(db_path)
++        .execute(
++            "SELECT COUNT(*) FROM api_keys"
++            " WHERE name = 'alice' AND revoked_at IS NULL"
++        )
++        .fetchone()
++    )
++    assert active == (1,)
++
++
++def test_key_is_stored_in_configured_database(run, db_path):
++    run("create", "alice")
++    names = (
++        sqlite3.connect(db_path)
++        .execute("SELECT name FROM api_keys")
++        .fetchall()
++    )
++    assert names == [("alice",)]

@@ -1,0 +1,1 @@
+Add API-key authentication to the write endpoints of the changelog API, so that only our team can create, edit, publish and delete entries. Keep the code clean, follow the existing structure, and add tests.
